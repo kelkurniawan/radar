@@ -26,7 +26,7 @@ Support planning with more than one place — chained A → B → C legs, one or
 
 ### 3. Tourist & newcomer guidebook for Jabodetabek
 
-> **The long-term hope:** turn RuteKita into a guide for visitors and new residents, not only a commuter tool.
+> **The long-term hope:** turn RuteKita into a guide for visitors and new residents, not only a commuter tool. **Requirements plan:** [GUIDEBOOK_PLAN.md](GUIDEBOOK_PLAN.md) — new `Panduan` tab, curated bilingual dataset across all Jabodetabek, OpenStreetMap coordinates, and "Cara ke sini" handoff into the route planner.
 
 Ideas to explore (not started):
 

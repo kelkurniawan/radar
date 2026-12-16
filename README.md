@@ -182,7 +182,7 @@ The app is a standard Next.js app and deploys to [Vercel](https://vercel.com/new
 - [x] Passes 1–10: route search, handoff, accounts/co-ride, live monitor, soft map, GTFS schedule vehicles, real routing, scheduled trips, Indonesian addresses, taxis, PetaBencana/news/X alerts
 - [ ] Persistent database adapter for hosted deployments (Postgres/Redis free tier, file store stays local default)
 - [ ] Multi-location trips (chained legs or up to 10 stops)
-- [ ] **Tourist & newcomer guidebook** — sightseeing, restaurants, and accommodation layered onto the map and route planner ([details](docs/ROADMAP.md#3-tourist--newcomer-guidebook-for-jabodetabek))
+- [ ] **Tourist & newcomer guidebook** — sightseeing, restaurants, and accommodation layered onto the map and route planner ([plan](docs/GUIDEBOOK_PLAN.md) · [roadmap notes](docs/ROADMAP.md#3-tourist--newcomer-guidebook-for-jabodetabek))
 - [ ] More official alert sources (BMKG/BPBD where a public interface exists) and real-time arrivals if an official feed becomes available
 - [ ] Translate remaining English option summaries, remove the legacy `wazeEmbed` flag, accessibility polish
 
