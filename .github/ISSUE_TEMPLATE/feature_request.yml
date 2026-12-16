@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the commuter or visitor need, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work in the app? Which screen or API does it touch?
+    validations:
+      required: true
+  - type: input
+    id: data-source
+    attributes:
+      label: Data source and terms
+      description: If this needs external data, which official API, RSS feed, or open dataset would it use (with license/terms)?
+  - type: checkboxes
+    id: ground-rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: This uses an official API, public RSS/GTFS, or another documented source — not scraping unofficial endpoints.
+          required: true
+        - label: Estimates would be labelled as estimates, and optional services stay keyless-by-default.
+          required: true

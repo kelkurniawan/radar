@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/kelkurniawan/rutekita/blob/main/CONTRIBUTING.md
+    about: Setup, ground rules, and how to add a data feed.
+  - name: Roadmap
+    url: https://github.com/kelkurniawan/rutekita/blob/main/docs/ROADMAP.md
+    about: What is planned next, including the tourist guidebook idea.

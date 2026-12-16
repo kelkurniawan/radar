@@ -1,0 +1,415 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme {
+  --color-paper: #f6f2ea;
+  --color-card: #fffdf9;
+  --color-sand: #fbf8f2;
+  --color-ink: #12211b;
+  --color-forest: #153f35;
+  --color-moss: #2f6b57;
+  --color-mint: #dcefe6;
+  --color-coral: #f26b3a;
+  --color-amber: #f2b84b;
+  --color-line: #e4ddd1;
+  --color-muted: #5f6e67;
+  --color-water: #cfe3df;
+
+  --shadow-soft: 0 1px 0 rgba(18, 33, 27, 0.03), 0 10px 30px -22px rgba(18, 33, 27, 0.28);
+  --shadow-panel: 0 1px 0 rgba(18, 33, 27, 0.04), 0 28px 60px -38px rgba(18, 33, 27, 0.42);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    text-rendering: optimizeLegibility;
+  }
+
+  html {
+    scroll-padding-top: 72px;
+  }
+
+  /* The bottom tab bar is fixed on every screen size, so content always clears it. */
+  body {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .rk-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  ::selection {
+    background-color: var(--color-mint);
+    color: var(--color-ink);
+  }
+
+  /* Consistent keyboard ring for every plain control; inputs draw their own ring on the field shell. */
+  :where(button, a, [role="option"]):focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+}
+
+/* Warm paper backdrop with a faint dot grid and two soft washes of colour. */
+.rk-paper {
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(1100px 420px at 6% -8%, rgba(47, 107, 87, 0.1), transparent 62%),
+    radial-gradient(900px 380px at 97% -6%, rgba(242, 184, 75, 0.16), transparent 60%),
+    radial-gradient(rgba(18, 33, 27, 0.055) 1px, transparent 1.2px);
+  background-size: auto, auto, 24px 24px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+/* Mono eyebrow / micro-label typography. Size and colour are set with utilities. */
+.rk-eyebrow {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  line-height: 1.25;
+}
+
+.rk-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+.rk-rise {
+  animation: rk-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rk-detail {
+  animation: rk-detail 0.3s ease-out both;
+}
+
+.rk-shimmer {
+  background-color: var(--color-card);
+  background-image: linear-gradient(
+    100deg,
+    transparent 22%,
+    rgba(220, 239, 230, 0.85) 46%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: rk-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes rk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rk-detail {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rk-shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .rk-rise,
+  .rk-detail,
+  .rk-shimmer,
+  .animate-spin,
+  .animate-pulse {
+    animation: none !important;
+  }
+
+  .rk-shimmer {
+    background-image: none;
+    background-color: #f1ece2;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Live monitor — MapLibre marker buttons (positioned by MapLibre via transform). */
+.rk-mon-marker {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rk-mon-marker-dot {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  border: 2px solid #fffdf9;
+  box-shadow: 0 4px 10px -4px rgba(18, 33, 27, 0.75);
+  transition: width 150ms ease, height 150ms ease, box-shadow 150ms ease;
+}
+
+.rk-mon-marker[aria-pressed="true"] .rk-mon-marker-dot {
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 0 0 4px rgba(21, 63, 53, 0.25), 0 4px 10px -4px rgba(18, 33, 27, 0.75);
+}
+
+.rk-mon-marker:hover .rk-mon-marker-dot {
+  width: 19px;
+  height: 19px;
+}
+
+.rk-mon-marker:focus-visible {
+  outline: 2px solid #153f35;
+  outline-offset: 2px;
+  border-radius: 9999px;
+}
+
+@keyframes rk-soft-pulse {
+  0% {
+    transform: scale(0.72);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-soft-incident[data-severity="high"]::before {
+    animation: none !important;
+  }
+}
+
+/* Soft map iconography — pastel badge + rounded glyph shared by React and MapLibre. */
+.rk-soft-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--rk-soft-size, 28px);
+  height: var(--rk-soft-size, 28px);
+  border-radius: 9999px;
+  background: var(--rk-soft-bg, #fffdf9);
+  color: var(--rk-soft-accent, #153f35);
+  border: 1.6px solid var(--rk-soft-ring, #d9cfbf);
+  box-shadow:
+    0 6px 14px -8px rgba(18, 33, 27, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition:
+    width 160ms ease,
+    height 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.rk-soft-glyph {
+  display: block;
+  width: 64%;
+  height: 64%;
+  overflow: visible;
+}
+
+.rk-soft-glyph .rk-hole {
+  fill: var(--rk-glyph-hole, var(--rk-soft-bg, #fffdf9));
+}
+
+.rk-soft-sev-pip {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1.6px solid #fffdf9;
+  background: var(--rk-soft-ring, #e7b04a);
+}
+
+/* Incident markers on the live map. */
+.rk-soft-incident {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 180ms ease;
+}
+
+.rk-soft-incident .rk-soft-badge {
+  --rk-soft-size: 32px;
+}
+
+.rk-soft-incident:hover {
+  transform: translateY(-2px);
+}
+
+.rk-soft-incident:hover .rk-soft-badge {
+  --rk-soft-size: 35px;
+}
+
+.rk-soft-incident[aria-pressed="true"] {
+  transform: scale(1.1);
+  z-index: 5;
+}
+
+.rk-soft-incident[aria-pressed="true"] .rk-soft-badge {
+  box-shadow:
+    0 0 0 4px rgba(21, 63, 53, 0.18),
+    0 8px 18px -8px rgba(18, 33, 27, 0.6);
+}
+
+.rk-soft-incident[data-severity="high"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--rk-soft-ring, #e8663f) 32%, transparent);
+  animation: rk-soft-pulse 2.4s ease-out infinite;
+}
+
+.rk-soft-incident--schematic {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.rk-soft-incident--schematic:hover {
+  transform: translate(-50%, -50%) translateY(-2px);
+}
+
+.rk-soft-incident--schematic[aria-pressed="true"] {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.rk-soft-incident:focus-visible {
+  outline: 2px solid #153f35;
+  outline-offset: 2px;
+}
+
+.maplibregl-marker.rk-soft-incident,
+.maplibregl-marker.rk-soft-vehicle {
+  position: absolute;
+}
+
+/* Simulated vehicle markers on the live map. */
+.rk-soft-vehicle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 200ms ease;
+}
+
+.rk-soft-vehicle .rk-soft-badge {
+  --rk-soft-size: 26px;
+  box-shadow: 0 5px 12px -7px rgba(18, 33, 27, 0.55);
+}
+
+.rk-soft-vehicle:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.rk-soft-vehicle[aria-pressed="true"] {
+  transform: scale(1.16);
+  z-index: 6;
+}
+
+.rk-soft-vehicle[aria-pressed="true"] .rk-soft-badge {
+  box-shadow:
+    0 0 0 4px rgba(21, 63, 53, 0.18),
+    0 8px 16px -8px rgba(18, 33, 27, 0.55);
+}
+
+.rk-soft-vehicle:focus-visible {
+  outline: 2px solid #153f35;
+  outline-offset: 2px;
+}
+
+.rk-soft-vehicle--schematic {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition:
+    left 0.95s linear,
+    top 0.95s linear,
+    transform 200ms ease;
+}
+
+.rk-soft-vehicle--schematic:hover {
+  transform: translate(-50%, -50%) translateY(-2px) scale(1.06);
+}
+
+.rk-soft-vehicle--schematic[aria-pressed="true"] {
+  transform: translate(-50%, -50%) scale(1.14);
+  z-index: 6;
+}
+
+.rk-hscroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.rk-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 24px -18px rgba(18, 33, 27, 0.55) !important;
+}

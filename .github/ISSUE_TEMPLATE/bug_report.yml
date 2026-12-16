@@ -1,0 +1,50 @@
+name: Bug report
+description: Something is broken or displays wrong information.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please do not include secrets, passwords, or personal data.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Live monitor / map
+        - Route search
+        - Place or address search
+        - Handoff / app links
+        - Accounts / co-ride
+        - Scheduled trips / reminders
+        - Build, tests, or tooling
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 13 / iOS Safari 17, or Windows 11 / Chrome 131
+  - type: dropdown
+    id: viewport
+    attributes:
+      label: Viewport
+      options:
+        - Desktop (wide)
+        - Tablet
+        - Mobile (360–390px)
+        - Not sure
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs
+      description: Drag in screenshots or paste console output / API response snippets (redact secrets).
