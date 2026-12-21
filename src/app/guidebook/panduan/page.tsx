@@ -45,7 +45,7 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 export default async function GuideBasicsPage() {
-  const user = await getCurrentUserFromCookies();
+  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
   if (!user) redirect(`/signin?next=${encodeURIComponent("/guidebook/panduan")}`);
 
   const lang = await getGuideLangFromCookies();
@@ -54,7 +54,7 @@ export default async function GuideBasicsPage() {
 
   return (
     <div className="rk-paper flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader allowSessionFallback />
       <main lang={lang} data-testid="guide-basics-page" className="flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-[960px] px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
           <div className="rk-rise flex flex-wrap items-start justify-between gap-3">

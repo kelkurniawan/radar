@@ -9,7 +9,7 @@ An open-source commuter companion that pulls ride-hailing, taxis, KRL, MRT, LRT,
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.json)
-[![Tests: 237 passing](https://img.shields.io/badge/tests-237%20passing-brightgreen.svg)](tests)
+[![Tests: 238 passing](https://img.shields.io/badge/tests-238%20passing-brightgreen.svg)](tests)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-ff69b4.svg)](CONTRIBUTING.md)
 
 **Live demo:** [rutekita-seven.vercel.app](https://rutekita-seven.vercel.app) · [Quick start](#quick-start) · [Features](#feature-tour) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Technical reference](docs/REFERENCE.md)
@@ -61,7 +61,7 @@ Open <http://localhost:3000>. No environment variables are needed — place sear
 | --- | --- |
 | `npm run dev` | Start the dev server |
 | `npm run typecheck` | Strict TypeScript check |
-| `npm test` | Vitest unit suite — 237 tests, no network calls |
+| `npm test` | Vitest unit suite — 238 tests, no network calls |
 | `npm run test:e2e` | Playwright suite — 30 tests, uses installed Google Chrome |
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
@@ -117,7 +117,7 @@ Open <http://localhost:3000>. No environment variables are needed — place sear
 <summary><b>Guidebook for visitors & newcomers — sign-in gated, bilingual, linked to the planner</b></summary>
 
 - **50 curated places across six regions** — Jakarta, Bogor, Depok, Tangerang, Bekasi, and Kepulauan Seribu, split into sightseeing (26), food (13), and accommodation (11), all bilingual in `src/content/guidebook/places.json`. `scripts/validate-guidebook.mjs` checks unique slugs, Jabodetabek bounds, both languages, taxonomy, `lastVerified`, and basics articles.
-- **Sign-in gate** — `/guidebook`, `/guidebook/[slug]`, and `/guidebook/panduan` redirect signed-out visitors to `/signin?next=…`; after sign-in or sign-up you return to the requested page. Accounts use the same local file store as co-ride (see the hosting note below).
+- **Sign-in gate** — `/guidebook`, `/guidebook/[slug]`, and `/guidebook/panduan` redirect signed-out visitors to `/signin?next=…`; after sign-in or sign-up you return to the requested page. Guidebook pages also accept the signed session cookie directly, so the guide keeps working for the 7-day session on serverless hosting where the account file store is ephemeral (see the hosting note below).
 - **Browse, filter, and map** — free-text search across names, summaries, areas, and tags in both languages; category and six-region filters; result count, reset, and empty state; list/map toggle with category-coloured MapLibre markers and a schematic fallback.
 - **Bilingual ID/EN toggle** — cookie `rutekita.guide.lang` (1 year) switches guide UI and content; the existing commuter screens stay Indonesian.
 - **Place detail** — description, practical tips, hours, price band, accessibility, last verified, official and source links, nearby places, and a **Cara ke sini** block with nearest public transport from the bundled GTFS snapshot (labelled as an estimate) and **Buka di Cari rute** → `/routes?to=<slug>`.
@@ -200,7 +200,7 @@ Attribution is preserved in the UI and must stay that way when you contribute. S
 
 The app is a standard Next.js app and deploys to [Vercel](https://vercel.com/new/clone?repository-url=https://github.com/kelkurniawan/rutekita) as-is. Set `AUTH_SECRET` to a long random value in production; the search, map, and core alert feeds need no keys. Optional live traffic is enabled by setting `TOMTOM_API_KEY` (server-only) in the deployment's environment variables.
 
-> **Known limitation on serverless hosting:** accounts, co-ride posts/requests, community reports, and server-side scheduled trips use a JSON file store (`.data/rutekita-store.json` locally). On Vercel that filesystem is ephemeral, so those features — and the sign-in-gated guidebook that relies on accounts — are **demo-only** in the hosted preview. Live map feeds, route planning, handoff, place search, and guest scheduled trips work fully. A database adapter is the first item on the [roadmap](docs/ROADMAP.md#1-persistent-database-for-hosted-deployments).
+> **Known limitation on serverless hosting:** accounts, co-ride posts/requests, community reports, and server-side scheduled trips use a JSON file store (`.data/rutekita-store.json` locally). On Vercel that filesystem is ephemeral, so those features are **demo-only** in the hosted preview. The sign-in-gated guidebook keeps working for the 7-day signed session after sign-up/sign-in because its pages accept the signed session token directly, but creating an account or signing in again still needs a store that persists. Live map feeds, route planning, handoff, place search, and guest scheduled trips work fully. A database adapter is the first item on the [roadmap](docs/ROADMAP.md#1-persistent-database-for-hosted-deployments).
 
 ## Roadmap
 
@@ -230,7 +230,7 @@ gh api -X PUT repos/kelkurniawan/rutekita/collaborators/<github-username> -f per
 ## Verification
 
 - `npm run typecheck` — clean
-- `npm test` — 237/237 passing across 15 files (hermetic; remote calls injected or stubbed), plus `node scripts/validate-guidebook.mjs` validating 50 places and 10 basics articles
+- `npm test` — 238/238 passing across 15 files (hermetic; remote calls injected or stubbed), plus `node scripts/validate-guidebook.mjs` validating 50 places and 10 basics articles
 - `npm run build` — production build succeeds
 - `npm run test:e2e` — 30/30 passing in Google Chrome (desktop + mobile flows, including Pass 12 guidebook gate, browse/search/filter/map/language/detail/route-prefill/basics and 390px overflow checks; Pass 11 TomTom active/unconfigured flows use mocked snapshots and tiles because no real key is committed)
 - Live checks in Chrome at 1440×1000 and 390×844 (iPhone UA, touch, DPR 3): zero horizontal overflow, zero page errors; hosted preview returns 200 and live PetaBencana/news feeds active

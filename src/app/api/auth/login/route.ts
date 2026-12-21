@@ -9,7 +9,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.ok) return errorResponseFrom(parsed.error);
   try {
     const user = await authenticateUser(parsed.body);
-    const cookie = await createSessionCookieHeader(user.id, request);
+    const cookie = await createSessionCookieHeader(user, request);
     return jsonResponse({ user }, 200, { "Set-Cookie": cookie });
   } catch (error) {
     return handleRouteError(error, "Masuk gagal diproses. Coba lagi.");

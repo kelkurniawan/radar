@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function GuidebookPage() {
-  const user = await getCurrentUserFromCookies();
+  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
   if (!user) redirect(`/signin?next=${encodeURIComponent("/guidebook")}`);
 
   const lang = await getGuideLangFromCookies();
@@ -24,7 +24,7 @@ export default async function GuidebookPage() {
 
   return (
     <div className="rk-paper flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader allowSessionFallback />
       <main className="flex flex-1 flex-col">
         <GuidebookApp places={places} basics={basics} lang={lang} />
       </main>

@@ -2,8 +2,12 @@ import { Brand } from "@/components/Brand";
 import { AuthNav } from "@/components/AuthNav";
 import { getCurrentUserFromCookies } from "@/lib/server/session";
 
-export async function SiteHeader() {
-  const user = await getCurrentUserFromCookies();
+export async function SiteHeader({
+  allowSessionFallback = false,
+}: {
+  allowSessionFallback?: boolean;
+} = {}) {
+  const user = await getCurrentUserFromCookies({ allowSessionFallback });
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/95">
       <div

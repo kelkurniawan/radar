@@ -10,6 +10,7 @@ import { GET as meGET } from "@/app/api/auth/me/route";
 import { GET as corideGET, POST as coridePOST } from "@/app/api/coride/route";
 import { POST as requestPOST, PATCH as requestPATCH } from "@/app/api/coride/[id]/request/route";
 import { wibDateString } from "@/lib/server/coride";
+import { createSessionToken, toFallbackPublicUser, verifySessionToken } from "@/lib/server/auth";
 import type { PublicUser } from "@/types/auth";
 import type {
   CoRideBrowsePost,
@@ -1075,5 +1076,37 @@ describe("file-backed store safety", () => {
     const body = (await response.json()) as CoRideListResponse;
     expect(body.myPosts[0].id).toBe(post.id);
     expect(body.myPosts[0].departureTime).toBe("2031-05-20T01:15:00.000Z");
+  });
+
+  it("embeds display claims in the signed session token for serverless guidebook fallback", async () => {
+    const token = await createSessionToken("user-123", Date.now(), {
+      name: "Rani Pratama",
+      homeArea: "Bekasi Barat",
+    });
+    const payload = await verifySessionToken(token);
+    expect(payload).toMatchObject({
+      sub: "user-123",
+      name: "Rani Pratama",
+      homeArea: "Bekasi Barat",
+    });
+    expect(toFallbackPublicUser(payload!)).toEqual({
+      id: "user-123",
+      name: "Rani Pratama",
+      email: "",
+      homeArea: "Bekasi Barat",
+      createdAt: "",
+    });
+
+    const legacy = await createSessionToken("user-456");
+    const legacyPayload = await verifySessionToken(legacy);
+    expect(legacyPayload?.sub).toBe("user-456");
+    expect(toFallbackPublicUser(legacyPayload!)).toBeNull();
+
+    const [, signature] = token.split(".");
+    const tamperedPayload = Buffer.from(
+      JSON.stringify({ ...payload, name: "Orang Lain" }),
+      "utf8",
+    ).toString("base64url");
+    expect(await verifySessionToken(`${tamperedPayload}.${signature}`)).toBeNull();
   });
 });

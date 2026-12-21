@@ -71,7 +71,7 @@ export default async function GuidePlacePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const user = await getCurrentUserFromCookies();
+  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
   if (!user) {
     redirect(`/signin?next=${encodeURIComponent(`/guidebook/${slug}`)}`);
   }
@@ -94,7 +94,7 @@ export default async function GuidePlacePage({
 
   return (
     <div className="rk-paper flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader allowSessionFallback />
       <main lang={lang} data-testid="guide-place-page" className="flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-[1180px] px-3 pt-4 pb-10 sm:px-6 sm:pt-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -102,17 +102,32 @@ export async function getAuthSecret(): Promise<string> {
 export interface SessionPayload {
   sub: string;
   exp: number;
+  name?: string;
+  homeArea?: string;
+}
+
+export interface SessionProfile {
+  name: string;
+  homeArea: string;
 }
 
 function signPayload(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-export async function createSessionToken(userId: string, now: number = Date.now()): Promise<string> {
+export async function createSessionToken(
+  userId: string,
+  now: number = Date.now(),
+  profile?: SessionProfile,
+): Promise<string> {
   const payload: SessionPayload = {
     sub: userId,
     exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS,
   };
+  if (profile) {
+    payload.name = profile.name;
+    payload.homeArea = profile.homeArea;
+  }
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = signPayload(encoded, await getAuthSecret());
   return `${encoded}.${signature}`;
@@ -143,11 +158,20 @@ export async function verifySessionToken(
     return null;
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const { sub, exp } = parsed as Record<string, unknown>;
+  const { sub, exp, name, homeArea } = parsed as Record<string, unknown>;
   if (typeof sub !== "string" || sub.length === 0) return null;
   if (typeof exp !== "number" || !Number.isFinite(exp)) return null;
   if (exp * 1000 <= now) return null;
-  return { sub, exp };
+  const payload: SessionPayload = { sub, exp };
+  if (typeof name === "string" && name.length > 0 && name.length <= NAME_MAX_LENGTH) payload.name = name;
+  if (
+    typeof homeArea === "string" &&
+    homeArea.length > 0 &&
+    homeArea.length <= HOME_AREA_MAX_LENGTH
+  ) {
+    payload.homeArea = homeArea;
+  }
+  return payload;
 }
 
 export function parseCookieHeader(header: string | null | undefined): Map<string, string> {
@@ -195,11 +219,13 @@ export function serializeClearSessionCookie(request: Request): string {
 }
 
 export async function createSessionCookieHeader(
-  userId: string,
+  user: Pick<PublicUser, "id" | "name" | "homeArea"> | string,
   request: Request,
   now: number = Date.now(),
 ): Promise<string> {
-  return serializeSessionCookie(await createSessionToken(userId, now), request);
+  const userId = typeof user === "string" ? user : user.id;
+  const profile = typeof user === "string" ? undefined : { name: user.name, homeArea: user.homeArea };
+  return serializeSessionCookie(await createSessionToken(userId, now, profile), request);
 }
 
 export function toPublicUser(user: StoredUser): PublicUser {
@@ -209,6 +235,18 @@ export function toPublicUser(user: StoredUser): PublicUser {
     email: user.email,
     homeArea: user.homeArea,
     createdAt: user.createdAt,
+  };
+}
+
+/** Display-only viewer rebuilt from a verified session token when the file store is unavailable (e.g. serverless). */
+export function toFallbackPublicUser(payload: SessionPayload): PublicUser | null {
+  if (!payload.name) return null;
+  return {
+    id: payload.sub,
+    name: payload.name,
+    email: "",
+    homeArea: payload.homeArea ?? "",
+    createdAt: "",
   };
 }
 

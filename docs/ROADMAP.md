@@ -20,7 +20,7 @@ RuteKita exists to make it easier to move around Jabodetabek without a car — c
 
 ### 1. Persistent database for hosted deployments
 
-On Vercel the local JSON file store (`.data/rutekita-store.json`) does not survive between serverless requests, so accounts, co-ride posts/requests, community reports, and server-side scheduled trips are demo-only there — and the sign-in-gated guidebook depends on those accounts. Add a storage adapter (for example PostgreSQL/Neon or an Upstash/Vercel KV-compatible service on its free tier) behind the existing store interface in `src/lib/server/store.ts`, selected by `DATABASE_URL`, while keeping the file store as the zero-config local default. Add migrations or schema initialisation and tests that run against the adapter or an in-memory double.
+On Vercel the local JSON file store (`.data/rutekita-store.json`) does not survive between serverless requests, so accounts, co-ride posts/requests, community reports, and server-side scheduled trips are demo-only there. The sign-in-gated guidebook keeps working for the 7-day signed session after signup/signin (guidebook pages accept signed session claims directly), but creating an account or signing in again still needs a persistent store. Add a storage adapter (for example PostgreSQL/Neon or an Upstash/Vercel KV-compatible service on its free tier) behind the existing store interface in `src/lib/server/store.ts`, selected by `DATABASE_URL`, while keeping the file store as the zero-config local default. Add migrations or schema initialisation and tests that run against the adapter or an in-memory double.
 
 ### 2. Multi-location trips
 
