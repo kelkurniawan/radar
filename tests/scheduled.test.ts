@@ -31,14 +31,14 @@ let workDir: string;
 let dataFile: string;
 
 beforeEach(async () => {
-  workDir = await mkdtemp(path.join(tmpdir(), "rutekita-scheduled-"));
+  workDir = await mkdtemp(path.join(tmpdir(), "radar-scheduled-"));
   dataFile = path.join(workDir, "store.json");
-  process.env.RUTEKITA_DATA_FILE = dataFile;
+  process.env.RADAR_DATA_FILE = dataFile;
   process.env.AUTH_SECRET = TEST_SECRET;
 });
 
 afterEach(async () => {
-  delete process.env.RUTEKITA_DATA_FILE;
+  delete process.env.RADAR_DATA_FILE;
   delete process.env.AUTH_SECRET;
   await rm(workDir, { recursive: true, force: true });
 });
@@ -335,7 +335,7 @@ describe("scheduled trips API", () => {
     expect(remove.status).toBe(401);
 
     const forged = await scheduledGET(
-      makeRequest("/api/scheduled", { cookie: "rutekita_session=bogus.token" }),
+      makeRequest("/api/scheduled", { cookie: "radar_session=bogus.token" }),
     );
     expect(forged.status).toBe(401);
 

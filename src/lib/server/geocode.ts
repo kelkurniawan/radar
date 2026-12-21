@@ -24,7 +24,7 @@ import type {
 export { JABODETABEK_BOUNDS };
 
 const PHOTON_URL = "https://photon.komoot.io/api/";
-const USER_AGENT = "RuteKita/1.0 (open-source commuter demo; local use)";
+const USER_AGENT = "RADAR/1.0 (open-source commuter demo; local use)";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX = 400;
 const REQUEST_TIMEOUT_MS = 4500;
@@ -64,14 +64,14 @@ interface CacheEntry {
 }
 
 const globalCache = globalThis as typeof globalThis & {
-  __rutekitaGeocodeCache?: Map<string, CacheEntry>;
+  __radarGeocodeCache?: Map<string, CacheEntry>;
 };
 
 function cache(): Map<string, CacheEntry> {
-  if (!globalCache.__rutekitaGeocodeCache) {
-    globalCache.__rutekitaGeocodeCache = new Map();
+  if (!globalCache.__radarGeocodeCache) {
+    globalCache.__radarGeocodeCache = new Map();
   }
-  return globalCache.__rutekitaGeocodeCache;
+  return globalCache.__radarGeocodeCache;
 }
 
 export function normalizePlaceText(value: string): string {

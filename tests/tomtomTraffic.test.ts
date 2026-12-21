@@ -451,13 +451,13 @@ describe("monitor snapshot with TomTom", () => {
     delete process.env.WAZE_FEED_URL;
     delete process.env.WAZE_FEED_TOKEN;
     resetTomtomTrafficCacheForTests();
-    workDir = await mkdtemp(path.join(tmpdir(), "rutekita-tomtom-"));
-    process.env.RUTEKITA_DATA_FILE = path.join(workDir, "store.json");
+    workDir = await mkdtemp(path.join(tmpdir(), "radar-tomtom-"));
+    process.env.RADAR_DATA_FILE = path.join(workDir, "store.json");
   });
 
   afterEach(async () => {
     delete process.env.TOMTOM_API_KEY;
-    delete process.env.RUTEKITA_DATA_FILE;
+    delete process.env.RADAR_DATA_FILE;
     resetTomtomTrafficCacheForTests();
     await rm(workDir, { recursive: true, force: true });
   });

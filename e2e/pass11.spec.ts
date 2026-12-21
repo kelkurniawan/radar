@@ -50,6 +50,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     await page.goto("/");
     await expectMapReady(page);
 
+    await page.getByTestId("map-tab-info").click();
     const tomtomRow = page.getByTestId("monitor-source-tomtom");
     await expect(tomtomRow).toHaveAttribute("data-status", "not-configured");
     await expect(tomtomRow).toContainText("Belum dikonfigurasi");
@@ -58,6 +59,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
 
     await expect(page.getByTestId("monitor-legend-estimate")).toBeVisible();
     await expect(page.getByTestId("monitor-legend-tomtom")).toHaveCount(0);
+    await page.getByTestId("map-tab-laporan").click();
     await expect(page.getByTestId("monitor-filter-source")).toContainText("TomTom otomatis");
     await expect(page.locator('[data-testid="monitor-alert-card"][data-id^="tomtom-"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="monitor-marker"][data-id^="tomtom-"]')).toHaveCount(0);
@@ -175,13 +177,15 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     await expectMapReady(page);
     await page.getByTestId("monitor-refresh").click();
 
-    // 1. Source row reports TomTom active with attribution and fetch time.
+    // 1. Source row (Info tab) reports TomTom active with attribution and fetch time.
+    await page.getByTestId("map-tab-info").click();
     const tomtomRow = page.getByTestId("monitor-source-tomtom");
     await expect(tomtomRow).toHaveAttribute("data-status", "active");
     await expect(tomtomRow).toContainText("Aktif");
     await expect(tomtomRow).toContainText("1 insiden jalan");
     await expect(tomtomRow).toContainText("© TomTom");
     await expect(tomtomRow).toContainText(/terakhir diambil \d{2}:\d{2} WIB/);
+    await page.getByTestId("map-tab-laporan").click();
 
     // 2. Legend swaps the heuristic estimate for the live TomTom flow row.
     await expect(page.getByTestId("monitor-legend-tomtom")).toBeVisible();
@@ -218,6 +222,11 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     // 5. Layout stays overflow-free on desktop and mobile.
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
+    // On phones the Info sheet expands from the tab row to reveal the source row.
+    await page.getByTestId("map-tab-info").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
     await expect(tomtomRow).toBeVisible();
     await expect(page.getByTestId("monitor-legend-tomtom")).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);

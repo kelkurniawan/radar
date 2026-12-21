@@ -61,7 +61,7 @@ function buildPinDataUrl(fill: string): string {
 const ORIGIN_PIN_ICON = buildPinDataUrl("#153F35");
 const DESTINATION_PIN_ICON = buildPinDataUrl("#F26B3A");
 
-/** Soft, warm map styling that matches the RuteKita palette. */
+/** Soft, warm map styling that matches the RADAR palette. */
 const GOOGLE_MAP_STYLES: NonNullable<MapProps["styles"]> = [
   { elementType: "geometry", stylers: [{ color: "#F1EBDD" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#5F6E67" }] },

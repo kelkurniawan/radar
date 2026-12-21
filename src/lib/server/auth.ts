@@ -16,7 +16,7 @@ import {
 } from "@/lib/server/store";
 import type { PublicUser } from "@/types/auth";
 
-export const SESSION_COOKIE_NAME = "rutekita_session";
+export const SESSION_COOKIE_NAME = "radar_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 const SCRYPT_KEY_LENGTH = 64;

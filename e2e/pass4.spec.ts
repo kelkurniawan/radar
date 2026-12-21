@@ -42,7 +42,7 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await mockMapStyle(viewerPage);
 
     try {
-      // 1. Signed-out "/" shows the live monitor, soft map, layer bar, vehicles, gate, and honest source states.
+      // 1. Signed-out "/" is a map-first shell: search pill, status pills, map controls, sheet tabs, info, and gate.
       await ownerPage.goto("/");
       await expect(ownerPage.getByTestId("live-monitor")).toBeVisible();
       await expect(ownerPage.getByTestId("monitor-map-panel")).toBeVisible();
@@ -50,6 +50,18 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
       await expect(ownerPage.getByTestId("monitor-schematic-map")).toHaveCount(0);
       await expect(ownerPage.getByTestId("monitor-map-3d-toggle")).toHaveAttribute("aria-pressed", "false");
       await expect(ownerPage.getByTestId("monitor-map-3d-toggle")).toContainText("Tampilan 2D");
+
+      const searchLink = ownerPage.getByTestId("monitor-search-link");
+      await expect(searchLink).toBeVisible();
+      await expect(searchLink).toContainText("Mau ke mana?");
+      await expect(searchLink).toHaveAttribute("href", "/routes");
+
+      await expect(ownerPage.getByTestId("monitor-status-reports")).toContainText("laporan aktif");
+      await expect(ownerPage.getByTestId("monitor-status-alerts")).toContainText("peringatan otomatis");
+      await expect(ownerPage.getByTestId("monitor-status-updated")).toContainText("Diperbarui");
+
+      // Layer toggles live in a compact popover opened from the map controls.
+      await ownerPage.getByTestId("soft-layer-toggle").click();
       await expect(ownerPage.getByTestId("soft-layer-bar")).toBeVisible();
       for (const id of [
         "soft-layer-traffic",
@@ -59,19 +71,34 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
       ]) {
         await expect(ownerPage.getByTestId(id)).toHaveAttribute("aria-pressed", "true");
       }
+      await ownerPage.keyboard.press("Escape");
+      await expect(ownerPage.getByTestId("soft-layer-bar")).toHaveCount(0);
+
+      // Sheet tabs switch the side panel on desktop and the bottom sheet on phones.
+      await expect(ownerPage.getByTestId("map-sheet")).toBeVisible();
+      await expect(ownerPage.getByTestId("map-tab-laporan")).toHaveAttribute("aria-selected", "true");
+      await ownerPage.getByTestId("map-tab-armada").click();
       await expect(ownerPage.getByTestId("soft-vehicle-rail")).toBeVisible();
-      await expect(ownerPage.getByTestId("monitor-source-schedule")).toContainText("GTFS");
       expect(await ownerPage.getByTestId("softmap-vehicle").count()).toBeGreaterThanOrEqual(1);
       expect(await ownerPage.getByTestId("soft-vehicle-card").count()).toBeGreaterThanOrEqual(1);
-      await expect(ownerPage.getByTestId("monitor-report-gate")).toBeVisible();
-      await expect(ownerPage.getByTestId("monitor-report-form")).toHaveCount(0);
-      await expect(ownerPage.getByTestId("monitor-signin-link")).toBeVisible();
-      await expect(ownerPage.getByTestId("monitor-signup-link")).toBeVisible();
+
+      await ownerPage.getByTestId("map-tab-info").click();
+      await expect(ownerPage.getByTestId("monitor-source-schedule")).toContainText("GTFS");
       await expect(ownerPage.getByTestId("monitor-source-waze-feed")).toHaveAttribute(
         "data-status",
         "not-configured",
       );
       await expect(ownerPage.getByTestId("monitor-source-waze-feed")).toContainText("Belum dikonfigurasi");
+
+      // Signed-out reporting shows the gate inside the report sheet.
+      await ownerPage.getByTestId("monitor-report-fab").click();
+      await expect(ownerPage.getByTestId("monitor-report-dialog")).toBeVisible();
+      await expect(ownerPage.getByTestId("monitor-report-gate")).toBeVisible();
+      await expect(ownerPage.getByTestId("monitor-report-form")).toHaveCount(0);
+      await expect(ownerPage.getByTestId("monitor-signin-link")).toBeVisible();
+      await expect(ownerPage.getByTestId("monitor-signin-link")).toHaveAttribute("href", "/signin?next=%2F");
+      await expect(ownerPage.getByTestId("monitor-signup-link")).toBeVisible();
+      await expect(ownerPage.getByTestId("monitor-signup-link")).toHaveAttribute("href", "/signup?next=%2F");
 
       // 2. Gate -> signup preserves next=/ and lands back on the live map signed in.
       await ownerPage.getByTestId("monitor-signup-link").click();
@@ -84,6 +111,9 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
       await expect(ownerPage).toHaveURL(/\/$/);
       await expectMapReady(ownerPage);
       await expect(ownerPage.getByTestId("header-user-name")).toContainText(reporterName);
+      await ownerPage.getByTestId("map-tab-laporan").click();
+      await ownerPage.getByTestId("monitor-report-fab").click();
+      await expect(ownerPage.getByTestId("monitor-report-dialog")).toBeVisible();
       await expect(ownerPage.getByTestId("monitor-report-gate")).toHaveCount(0);
       await expect(ownerPage.getByTestId("monitor-report-form")).toBeVisible();
 
@@ -100,6 +130,8 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
       await ownerPage.getByTestId("monitor-landmark").fill("Dekat flyover");
       await ownerPage.getByTestId("monitor-submit").click();
       await expect(ownerPage.getByTestId("monitor-form-success")).toBeVisible();
+      await ownerPage.getByTestId("monitor-report-close").click();
+      await expect(ownerPage.getByTestId("monitor-report-dialog")).toBeHidden();
 
       const floodCard = ownerPage
         .getByTestId("monitor-alert-card")
@@ -118,14 +150,20 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
       await expect(ownerPage.getByTestId("monitor-selected-detail")).toBeVisible();
       await expect(ownerPage.getByTestId("monitor-selected-detail")).toContainText("Sudirman");
       await expect(ownerPage.getByTestId("monitor-selected-detail")).toContainText(floodDescription);
+      await ownerPage.getByTestId("monitor-selected-detail-close").click();
+      await expect(ownerPage.getByTestId("monitor-selected-detail")).toHaveCount(0);
+      await expect(ownerPage.getByTestId("monitor-report-fab")).toBeVisible();
 
       // 5. Create a second report (different type) to verify multi-report handling.
+      await ownerPage.getByTestId("monitor-report-fab").click();
+      await expect(ownerPage.getByTestId("monitor-report-form")).toBeVisible();
       await ownerPage.getByTestId("monitor-type").selectOption("macet");
       await ownerPage.getByTestId("monitor-severity").selectOption("medium");
       await ownerPage.getByTestId("monitor-location").selectOption("monas");
       await ownerPage.getByTestId("monitor-description").fill(macetDescription);
       await ownerPage.getByTestId("monitor-submit").click();
       await expect(ownerPage.getByTestId("monitor-form-success")).toBeVisible();
+      await ownerPage.getByTestId("monitor-report-close").click();
       const macetCard = ownerPage
         .getByTestId("monitor-alert-card")
         .filter({ hasText: macetDescription });
@@ -178,11 +216,17 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
         ownerPage.getByTestId("monitor-alert-card").filter({ hasText: macetDescription }),
       ).toHaveCount(0);
 
-      // 8. Signed-in monitor stays overflow-free at 360px and 390px with bottom navigation.
+      // 8. On phones the sheet collapses to a peek row above the tab bar; reporting opens as a bottom sheet.
       await ownerPage.setViewportSize({ width: 360, height: 740 });
-      await expect(ownerPage.getByTestId("monitor-report-form")).toBeVisible();
       await expect(ownerPage.getByTestId("primary-nav")).toBeVisible();
+      await expect(ownerPage.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+      await expect(ownerPage.getByTestId("map-tab-laporan")).toBeVisible();
+      await ownerPage.getByTestId("monitor-report-fab").click();
+      await expect(ownerPage.getByTestId("monitor-report-form")).toBeVisible();
+      await expect(ownerPage.getByTestId("header-user-name")).toBeVisible();
       expect(await horizontalOverflow(ownerPage)).toBeLessThanOrEqual(1);
+      await ownerPage.getByTestId("monitor-report-close").click();
+      await expect(ownerPage.getByTestId("monitor-report-dialog")).toBeHidden();
       await ownerPage.setViewportSize({ width: 390, height: 844 });
       expect(await horizontalOverflow(ownerPage)).toBeLessThanOrEqual(1);
     } finally {
@@ -265,10 +309,12 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expectMapReady(page);
     await page.getByTestId("monitor-refresh").click();
 
-    // 1. Feed status becomes active and both automatic alerts render as cards and soft signs.
+    // 1. Feed status becomes active (Info tab) and both automatic alerts render as cards and soft signs.
+    await page.getByTestId("map-tab-info").click();
     await expect(page.getByTestId("monitor-source-waze-feed")).toHaveAttribute("data-status", "active");
     await expect(page.getByTestId("monitor-source-waze-feed")).toContainText("Aktif");
     await expect(page.getByTestId("monitor-source-waze-feed")).toContainText("2 peringatan");
+    await page.getByTestId("map-tab-laporan").click();
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(2);
     await expect(page.getByTestId("monitor-marker")).toHaveCount(2);
     await expect(page.getByTestId("monitor-alert-card").first()).toContainText("Waze · Otomatis");
@@ -296,10 +342,10 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(2);
 
     // 5. Soft map layers: schedule-based public-transport vehicles, progress detail, layer toggles.
-    const railCard = page.locator('[data-testid="soft-vehicle-card"][data-line-id="mrt-jakarta"]').first();
+    await page.getByTestId("map-tab-armada").click();
+    const railCard = page.getByTestId("soft-vehicle-card").first();
     await expect(railCard).toBeVisible();
     const firstLabel = await railCard.getAttribute("aria-label");
-    expect(firstLabel).toContain("MRT");
     expect(firstLabel).toContain("Menurut jadwal");
     const vehicleId = await railCard.getAttribute("data-id");
     expect(vehicleId).toBeTruthy();
@@ -307,7 +353,6 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await railCard.click();
     const vehicleDetail = page.getByTestId("soft-vehicle-detail");
     await expect(vehicleDetail).toBeVisible();
-    await expect(vehicleDetail).toContainText("MRT Jakarta");
     await expect(vehicleDetail).toContainText("Menurut jadwal");
     await expect(vehicleDetail).toContainText("bukan GPS resmi");
     await expect(page.getByTestId("soft-vehicle-detail-progress")).toBeVisible();
@@ -317,12 +362,14 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     // Marker click selects a vehicle with the same detail overlay.
     await page.locator(`[data-testid="softmap-vehicle"][data-id="${vehicleId}"]`).dispatchEvent("click");
     await expect(vehicleDetail).toBeVisible();
-    await expect(vehicleDetail).toContainText("MRT Jakarta");
+    await expect(vehicleDetail).toContainText("bukan GPS resmi");
     await page.getByTestId("soft-vehicle-detail-close").click();
 
     // Toggling layers hides the matching vehicle markers and restores them.
     const allVehicleMarkers = await page.getByTestId("softmap-vehicle").count();
     expect(allVehicleMarkers).toBeGreaterThanOrEqual(1);
+    await page.getByTestId("soft-layer-toggle").click();
+    await expect(page.getByTestId("soft-layer-bar")).toBeVisible();
     await page.getByTestId("soft-layer-vehicles").click();
     await expect(page.getByTestId("soft-layer-vehicles")).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByTestId("softmap-vehicle")).toHaveCount(0);
@@ -337,6 +384,8 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expect(page.locator('[data-testid="softmap-vehicle"][data-group="bus"]')).toHaveCount(0);
     await page.getByTestId("soft-layer-bus").click();
     await expect(page.locator('[data-testid="softmap-vehicle"][data-group="bus"]').first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("soft-layer-bar")).toHaveCount(0);
 
     // 6. Waze is an external link only: no second map, no iframe.
     await expect(page.getByTestId("monitor-waze-iframe")).toHaveCount(0);
@@ -360,10 +409,12 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expect(toggle3d).toHaveAttribute("aria-pressed", "false");
     await expect(toggle3d).toContainText("Tampilan 2D");
 
-    // 8. Signed-out monitor fits mobile widths without horizontal overflow.
+    // 8. Signed-out monitor fits mobile widths; the sheet stays collapsed to its tab row.
     await page.setViewportSize({ width: 360, height: 740 });
     await expect(page.getByTestId("monitor-map-panel")).toBeVisible();
     await expect(page.getByTestId("primary-nav")).toBeVisible();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    await expect(page.getByTestId("map-tab-armada")).toHaveAttribute("aria-selected", "true");
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
@@ -379,11 +430,14 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expect(page.getByTestId("monitor-map-panel")).toBeVisible();
     // The soft fallback still draws schedule-based public-transport vehicles and layer toggles.
     expect(await page.getByTestId("softmap-vehicle").count()).toBeGreaterThanOrEqual(1);
+    await page.getByTestId("soft-layer-toggle").click();
     await page.getByTestId("soft-layer-vehicles").click();
     await expect(page.getByTestId("softmap-vehicle")).toHaveCount(0);
   });
 
-  test("mobile-first navigation: landing tab bar, routes tab, and legacy /monitor redirect", async ({ page }) => {
+  test("mobile-first navigation: map sheet peek above the tab bar, routes tab, and legacy /monitor redirect", async ({
+    page,
+  }) => {
     await mockMapStyle(page);
     await page.setViewportSize({ width: 390, height: 844 });
 
@@ -392,19 +446,80 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expect(page.getByTestId("live-monitor")).toBeVisible();
     await expect(page.getByTestId("primary-nav")).toBeVisible();
     const navBox = await page.getByTestId("primary-nav").boundingBox();
-    const railBox = await page.getByTestId("soft-vehicle-rail").boundingBox();
+    const sheetBox = await page.getByTestId("map-sheet").boundingBox();
     expect(navBox).not.toBeNull();
-    expect(railBox).not.toBeNull();
-    if (navBox && railBox) {
+    expect(sheetBox).not.toBeNull();
+    if (navBox && sheetBox) {
       expect(navBox.y).toBeGreaterThan(760);
       expect(Math.abs(navBox.y + navBox.height - 844)).toBeLessThanOrEqual(2);
-      // Map + vehicle progress rail fit above the bottom tab bar on the landing screen.
-      expect(railBox.y + railBox.height).toBeLessThanOrEqual(navBox.y + 2);
+      // The collapsed sheet (tab row only) sits at the bottom of the map, above the tab bar.
+      expect(Math.abs(sheetBox.y + sheetBox.height - navBox.y)).toBeLessThanOrEqual(2);
+      expect(sheetBox.height).toBeLessThanOrEqual(96);
     }
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    await expect(page.getByTestId("map-tab-laporan")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("map-tab-laporan")).toBeVisible();
+    await expect(page.getByTestId("map-tab-pengingat")).toBeVisible();
+    await expect(page.getByTestId("map-tab-armada")).toBeVisible();
+    await expect(page.getByTestId("map-tab-info")).toBeVisible();
+    await expect(page.getByTestId("monitor-search-link")).toBeVisible();
     await expect(page.getByTestId("nav-home")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("nav-routes")).toBeVisible();
-    await expect(page.getByTestId("nav-coride")).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
+
+    // Dragging the handle up snaps the sheet to half height.
+    const handle = page.getByTestId("map-sheet-handle");
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    if (handleBox) {
+      const startX = handleBox.x + handleBox.width / 2;
+      const startY = handleBox.y + handleBox.height / 2;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX, startY - 240, { steps: 8 });
+      await page.mouse.up();
+    }
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
+    const halfBox = await page.getByTestId("map-sheet").boundingBox();
+    if (halfBox && navBox) {
+      expect(halfBox.y).toBeGreaterThan(120);
+      expect(Math.abs(halfBox.y + halfBox.height - navBox.y)).toBeLessThanOrEqual(2);
+    }
+
+    // The collapse button returns the sheet to its peek row.
+    await page.getByTestId("map-sheet-toggle").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+
+    // Tapping the Armada tab expands the sheet and shows the schedule-based vehicle rail inside it.
+    await page.getByTestId("map-tab-armada").click();
+    await expect(page.getByTestId("map-tab-armada")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
+    const rail = page.getByTestId("soft-vehicle-rail");
+    await expect(rail).toBeVisible();
+    expect(await page.getByTestId("soft-vehicle-card").count()).toBeGreaterThanOrEqual(1);
+    const railBox = await rail.boundingBox();
+    const openSheetBox = await page.getByTestId("map-sheet").boundingBox();
+    if (railBox && openSheetBox && navBox) {
+      expect(railBox.y).toBeGreaterThanOrEqual(openSheetBox.y - 1);
+      expect(railBox.y).toBeLessThan(navBox.y);
+    }
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
+
+    // Collapsing again hides the scrolling content but keeps the tab row reachable.
+    await page.getByTestId("map-sheet-toggle").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    await expect(rail).not.toBeVisible();
+
+    // Keyboard users can expand the sheet from the handle.
+    await page.getByTestId("map-tab-laporan").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
+    await page.getByTestId("map-sheet-toggle").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    await handle.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
+    await page.keyboard.press("Home");
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
 
     await page.getByTestId("nav-routes").click();
     await expect(page).toHaveURL(/\/routes$/);

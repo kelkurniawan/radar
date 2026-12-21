@@ -223,7 +223,7 @@ describe("PetaBencana fetching and caching", () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toContain("api.petabencana.id/reports");
     expect(url).toContain("geoformat=geojson");
-    expect((init?.headers as Record<string, string>)["User-Agent"]).toContain("RuteKita");
+    expect((init?.headers as Record<string, string>)["User-Agent"]).toContain("RADAR");
 
     const cached = await getPetabencanaFeed({ now: new Date(NOW_MS + 60_000), fetchImpl });
     expect(cached.status.status).toBe("active");
@@ -535,15 +535,15 @@ describe("monitor snapshot with external feeds", () => {
     resetMonitorWazeCacheForTests();
     resetPetabencanaCacheForTests();
     resetNewsFeedCacheForTests();
-    workDir = await mkdtemp(path.join(tmpdir(), "rutekita-p10-"));
-    process.env.RUTEKITA_DATA_FILE = path.join(workDir, "store.json");
+    workDir = await mkdtemp(path.join(tmpdir(), "radar-p10-"));
+    process.env.RADAR_DATA_FILE = path.join(workDir, "store.json");
     delete process.env.WAZE_FEED_URL;
     delete process.env.WAZE_FEED_TOKEN;
     resetMonitorWazeCacheForTests();
   });
 
   afterEach(async () => {
-    delete process.env.RUTEKITA_DATA_FILE;
+    delete process.env.RADAR_DATA_FILE;
     resetMonitorWazeCacheForTests();
     resetPetabencanaCacheForTests();
     resetNewsFeedCacheForTests();

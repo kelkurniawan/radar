@@ -16,48 +16,44 @@ async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
-async function signUp(page: Page, prefix: string): Promise<{ name: string; email: string; password: string }> {
-  const stamp = `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
-  const name = `Panduan ${stamp}`;
-  const email = `${prefix}-${stamp}@example.com`;
-  const password = "panduan-rahasia-12";
-  await page.getByTestId("signup-name").fill(name);
-  await page.getByTestId("signup-email").fill(email);
-  await page.getByTestId("signup-password").fill(password);
-  await page.getByTestId("signup-home-area").fill("Jakarta Pusat");
-  await page.getByTestId("signup-submit").click();
-  await expect(page).toHaveURL(/\/guidebook$/);
-  await expect(page.getByTestId("header-user-name")).toContainText(name);
-  return { name, email, password };
-}
-
-test.describe("Pass 12 — sign-in gated Jabodetabek guidebook", () => {
-  test("blocks the guidebook list, detail, and basics pages when signed out", async ({ page }) => {
+test.describe("Public Jabodetabek guidebook (read-only)", () => {
+  test("lets signed-out visitors browse the list, detail, and basics without an account", async ({
+    page,
+  }) => {
     await page.goto("/guidebook");
-    await expect(page).toHaveURL(/\/signin\?next=(%2F|\/)guidebook/);
-    await expect(page.getByTestId("guidebook-app")).toHaveCount(0);
-    await expect(page.getByTestId("signin-email")).toBeVisible();
+    await expect(page).toHaveURL(/\/guidebook$/);
+    await expect(page.getByTestId("guidebook-app")).toBeVisible();
+    await expect(page.getByTestId("guide-card")).toHaveCount(50);
+    await expect(page.getByTestId("nav-signin")).toBeVisible();
+    await expect(page.getByTestId("nav-signup")).toBeVisible();
 
     await page.goto("/guidebook/monas");
-    await expect(page).toHaveURL(/\/signin\?next=(%2F|\/)guidebook(%2F|\/)monas/);
-    await expect(page.getByTestId("guide-place-page")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/guidebook\/monas$/);
+    await expect(page.getByTestId("guide-place-page")).toBeVisible();
+    await expect(page.getByTestId("guide-place-page").locator("h1")).toContainText(
+      "Monumen Nasional (Monas)",
+    );
 
     await page.goto("/guidebook/panduan");
-    await expect(page).toHaveURL(/\/signin\?next=(%2F|\/)guidebook(%2F|\/)panduan/);
-    await expect(page.getByTestId("guide-basics-page")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/guidebook\/panduan$/);
+    await expect(page.getByTestId("guide-basics-page")).toBeVisible();
+    const articleCount = await page.locator('[data-testid^="guide-basics-article-"]').count();
+    expect(articleCount).toBeGreaterThanOrEqual(10);
+    await expect(page.getByTestId("guide-basics-article-arriving-cgk")).toBeVisible();
+
+    const missing = await page.goto("/guidebook/slug-tidak-ada");
+    expect(missing?.status()).toBe(404);
+    await expect(page.getByTestId("guide-place-page")).toHaveCount(0);
   });
 
-  test("signs up, searches, filters, toggles language, opens detail, prefills routes, and reads basics", async ({
+  test("browses, searches, filters, toggles language, opens detail, prefills routes, and reads basics", async ({
     page,
     context,
   }) => {
     await mockMapStyle(page);
 
     await page.goto("/guidebook");
-    await expect(page).toHaveURL(/\/signin\?next=(%2F|\/)guidebook/);
-    await page.getByTestId("signin-to-signup-link").click();
-    await expect(page).toHaveURL(/\/signup\?next=(%2F|\/)guidebook/);
-    await signUp(page, "guide-desktop");
+    await expect(page).toHaveURL(/\/guidebook$/);
 
     const cards = page.getByTestId("guide-card");
     await expect(page.getByTestId("guidebook-app")).toBeVisible();
@@ -86,7 +82,7 @@ test.describe("Pass 12 — sign-in gated Jabodetabek guidebook", () => {
     await page.getByTestId("guide-lang-en").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect
-      .poll(async () => (await context.cookies()).find((c) => c.name === "rutekita.guide.lang")?.value)
+      .poll(async () => (await context.cookies()).find((c) => c.name === "radar.guide.lang")?.value)
       .toBe("en");
     await page.getByTestId("guide-region-kepulauan-seribu").click();
     await expect(cards).toHaveCount(3);
@@ -127,7 +123,7 @@ test.describe("Pass 12 — sign-in gated Jabodetabek guidebook", () => {
     await page.getByTestId("guide-lang-id").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "id");
     await expect
-      .poll(async () => (await context.cookies()).find((c) => c.name === "rutekita.guide.lang")?.value)
+      .poll(async () => (await context.cookies()).find((c) => c.name === "radar.guide.lang")?.value)
       .toBe("id");
   });
 
@@ -146,12 +142,11 @@ test.describe("Pass 12 — sign-in gated Jabodetabek guidebook", () => {
     try {
       await mockMapStyle(page);
       await page.goto("/guidebook");
-      await expect(page).toHaveURL(/\/signin\?next=(%2F|\/)guidebook/);
-      await page.getByTestId("signin-to-signup-link").click();
-      await signUp(page, "guide-mobile");
+      await expect(page).toHaveURL(/\/guidebook$/);
 
       await expect(page.getByTestId("guide-card")).toHaveCount(50);
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      await expect(page.getByTestId("nav-guidebook")).toBeVisible();
       const navRect = await page.getByTestId("nav-guidebook").boundingBox();
       expect(navRect).not.toBeNull();
       expect(navRect!.x).toBeGreaterThanOrEqual(0);

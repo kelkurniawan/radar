@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClock, Compass, Map as MapIcon, Route as RouteIcon, UsersRound } from "lucide-react";
+import { CalendarClock, Compass, Map as MapIcon, Route as RouteIcon } from "lucide-react";
 
 const ITEMS = [
   { href: "/", testId: "nav-home", label: "Peta live", shortLabel: "Peta", icon: MapIcon },
   { href: "/routes", testId: "nav-routes", label: "Cari rute", shortLabel: "Rute", icon: RouteIcon },
   { href: "/guidebook", testId: "nav-guidebook", label: "Panduan", shortLabel: "Panduan", icon: Compass },
-  { href: "/coride", testId: "nav-coride", label: "Co-ride", shortLabel: "Co-ride", icon: UsersRound },
   { href: "/scheduled", testId: "nav-scheduled", label: "Jadwal", shortLabel: "Jadwal", icon: CalendarClock },
 ] as const;
 
@@ -24,6 +23,7 @@ function isActive(pathname: string | null, href: string): boolean {
  */
 export function PrimaryNav() {
   const pathname = usePathname();
+  if (pathname === "/mulai" || pathname?.startsWith("/mulai/")) return null;
 
   return (
     <nav
@@ -31,7 +31,7 @@ export function PrimaryNav() {
       data-testid="primary-nav"
       className="rk-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-line/80 bg-card/95 shadow-[0_-14px_34px_-26px_rgba(18,33,27,0.55)] backdrop-blur-md"
     >
-      <div className="mx-auto grid h-[58px] w-full max-w-[560px] grid-cols-5 items-stretch px-2">
+      <div className="mx-auto grid h-[58px] w-full max-w-[480px] grid-cols-4 items-stretch px-2">
         {ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           const Icon = item.icon;

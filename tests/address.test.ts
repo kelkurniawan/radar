@@ -142,11 +142,11 @@ function stubFetch(options: StubOptions): typeof fetch {
 /** Both geocoders keep their cache and the Nominatim throttle on globalThis. */
 function resetGeocoderState(): void {
   const globals = globalThis as {
-    __rutekitaGeocodeCache?: unknown;
-    __rutekitaNominatim?: unknown;
+    __radarGeocodeCache?: unknown;
+    __radarNominatim?: unknown;
   };
-  delete globals.__rutekitaGeocodeCache;
-  delete globals.__rutekitaNominatim;
+  delete globals.__radarGeocodeCache;
+  delete globals.__radarNominatim;
 }
 
 describe("Indonesian query parsing", () => {
@@ -365,7 +365,7 @@ describe("merged place search", () => {
     expect(nominatim?.url.searchParams.get("bounded")).toBe("1");
     expect(nominatim?.url.searchParams.get("viewbox")).toBe("106.15,-5.85,107.5,-7");
     const headers = new Headers(nominatim?.init?.headers);
-    expect(headers.get("user-agent")).toContain("RuteKita/1.0");
+    expect(headers.get("user-agent")).toContain("RADAR/1.0");
     expect(headers.get("accept-language")).toBe("id");
   });
 

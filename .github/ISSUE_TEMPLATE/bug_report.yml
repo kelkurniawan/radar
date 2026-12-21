@@ -16,7 +16,7 @@ body:
         - Route search
         - Place or address search
         - Handoff / app links
-        - Accounts / co-ride
+        - Accounts / sign-in
         - Scheduled trips / reminders
         - Build, tests, or tooling
         - Other

@@ -1,12 +1,12 @@
-# RuteKita — Technical Reference & Pass History
+# RADAR — Technical Reference & Pass History
 
 > This document keeps the full pass-by-pass feature log, API reference, architecture tree, estimation rules, and verification history. For the project overview, quick start, roadmap, and contributing guide, start at the [README](../README.md).
 
 ## Project summary
 
-A focused, mobile-first route-discovery web app for Jabodetabek commuters: the landing screen (`/`) is a live monitoring map of road conditions, incidents, transit lines, and public-transport vehicle progress estimated from real GTFS schedules, while `/routes` lets you search an origin and destination by street address, compare 5–15 route and accommodation options (ride-hailing, metered taxis, KRL, TransJakarta, and combinations), inspect estimated fares and travel times, hand off ride-hailing trips to provider apps, and arrange co-rides with other commuters. A sign-in-gated, bilingual Jabodetabek guidebook (`/guidebook`) adds 50 curated sightseeing, food, and accommodation places across six regions, visitor basics, and one-tap handoff into the route planner.
+A focused, mobile-first route-discovery web app for Jabodetabek commuters: the landing screen (`/`) is a live monitoring map of road conditions, incidents, transit lines, and public-transport vehicle progress estimated from real GTFS schedules, while `/routes` lets you search an origin and destination by street address, compare 5–15 route and accommodation options (ride-hailing, metered taxis, KRL, TransJakarta, and combinations), inspect estimated fares and travel times, and hand off ride-hailing trips to provider apps. The mobile-app-first map home (`/`) pairs a full-screen map with a draggable bottom sheet (Laporan, Pengingat, Armada, Info) and a **+ Lapor** dialog, the standalone landing page (`/mulai`) explains the product, and a public, read-only bilingual Jabodetabek guidebook (`/guidebook`) adds 50 curated sightseeing, food, and accommodation places across six regions, visitor basics, and one-tap handoff into the route planner.
 
-The live map uses a friendly, illustrated **RuteKita Soft** visual language (pastel map, rounded icons, gentle alert signs) designed to translate cleanly into a mobile app. Public-transport positions come from GTFS Schedule timetables (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) and are clearly labelled as schedule estimates — not official operator GPS or live sensors. Ride-hailing platforms (Gojek, Grab, inDrive, SMDrives) are never live-tracked; they only appear in route search and app handoff.
+The live map uses a friendly, illustrated **RADAR Soft** visual language (pastel map, rounded icons, gentle alert signs) designed to translate cleanly into a mobile app. Public-transport positions come from GTFS Schedule timetables (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) and are clearly labelled as schedule estimates — not official operator GPS or live sensors. Ride-hailing platforms (Gojek, Grab, inDrive, SMDrives) are never live-tracked; they only appear in route search and app handoff.
 
 Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following the BRD, PRD, and TRD/FSD.
 
@@ -18,30 +18,26 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **5–15 route/accommodation options** per search, mixing GoRide, GrabBike, GoCar, GrabCar, inDrive, SMDrives, metered taxis (Blue Bird, Silver Bird, Express Taxi, GrabTaxi, Green SM), KRL Commuter Line, TransJakarta, KRL + GoRide, and Park & Ride + KRL. Typical searches return 13 or 15 options.
 - **Estimated pricing in IDR** — provider base fares, per-km rates, minimum fares, distance-based KRL fares, flat TransJakarta fares, peak surge, and combined first/last-mile fares. Every option includes a fare range and leg-by-leg breakdown.
 - **Optimal route scoring** — weighted blend of cost, duration, traffic risk, and fare risk (`0.42 / 0.38 / 0.10 / 0.10`), with one clearly highlighted **Best overall** option plus Cheapest, Fastest, and Least macet highlights.
-- **Map panel** — uses Google Maps JavaScript API when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set. Without a key (the default) it renders the MapLibre **RuteKita Soft** map with real road geometry: every option is drawn faintly and the selected one is highlighted. If WebGL, the worker, or the vector style fails, it degrades to the designed schematic Jabodetabek map.
+- **Map panel** — uses Google Maps JavaScript API when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set. Without a key (the default) it renders the MapLibre **RADAR Soft** map with real road geometry: every option is drawn faintly and the selected one is highlighted. If WebGL, the worker, or the vector style fails, it degrades to the designed schematic Jabodetabek map.
 - **Departure context** — leave now, 07:30 WIB, or 17:30 WIB. The engine evaluates morning/evening weekday peaks in `Asia/Jakarta`, adjusting traffic and surge estimates.
 - **Graceful states** — loading shimmer, abortable searches, stale-response protection, retry, clear API errors, and empty state.
 
 ### Pass 2 — App handoff and alert badges
 
 - **Ride-hailing handoff panel** on direct ride options (GoRide, GoCar, GrabBike, GrabCar, inDrive, SMDrives) and on the GoRide leg of a combined KRL + GoRide trip:
-  - App-scheme deep link (`gojek://`, `grab://`, `indrive://`, `smdrives://`) carrying service, scope, pickup/dropoff names and coordinates, fare estimate, departure time, and `source=rutekita`.
+  - App-scheme deep link (`gojek://`, `grab://`, `indrive://`, `smdrives://`) carrying service, scope, pickup/dropoff names and coordinates, fare estimate, departure time, and `source=radar`.
   - Official web fallback link where a public site is confirmed (Gojek, Grab, inDrive); SMDrives intentionally has no fallback link.
   - **Salin detail** button copies a plain-text trip summary (Clipboard API with hidden-textarea fallback) in case the app link does not open.
   - Clear disclosure that app links are best-effort, only open the app when installed, and never book automatically.
   - Combined KRL + GoRide handoffs cover only the last-mile GoRide leg (station → destination) and use that leg's fare, not the trip total. Pure transit options have no handoff.
 - **High macet / High fare badges** with short reasons on route cards, driven by the engine's deterministic traffic and fare evaluation (`macetStatus === "high"`, `fareAlert` and `fareLevel`). Badges stay visible on collapsed cards.
 
-### Pass 3 — Accounts and co-ride
+### Pass 3 — Accounts
 
 - **Authentication** — sign up (`name`, `email`, `password`, `homeArea`), sign in, sign out, and session lookup. Passwords are hashed with scrypt; sessions use an HMAC-SHA256 signed, `HttpOnly`, `SameSite=Lax` cookie valid for 7 days.
-- **Co-ride board** — signed-in commuters can:
-  - Offer a ride with origin/destination, departure time (WIB), 1–6 seats, private exact pickup and dropoff points, and optional notes.
-  - Browse other commuters' upcoming open posts that still have seats, filtered by origin, destination, and date.
-  - Send a co-ride request and track it in **Permintaan saya**.
-  - Accept or decline incoming requests on their own posts in **Postingan saya**. Accepting decrements available seats and marks the post full at 0; accepting a request re-checks capacity inside the serialized store transaction so concurrent accepts cannot overbook.
-- **Privacy rule** — exact pickup/dropoff text is stored server-side but omitted from browse responses and `myRequests` unless the viewer is the post owner or has an accepted request. Only `{ id, name, homeArea }` of other users is ever exposed.
-- **Persistence** — lightweight file-backed JSON store at `.data/rutekita-store.json` (override with `RUTEKITA_DATA_FILE`), with serialized transactions, atomic temp-file rename, `0600` file mode, and corrupt-file protection (never overwritten automatically).
+- **What accounts unlock** — sending community road reports (`POST /api/monitor/reports`) and server-synced scheduled trips and reminders (`/api/scheduled`). Guests can still use the map, route search, the public guidebook, and browser-only scheduled trips.
+- **Persistence** — lightweight file-backed JSON store at `.data/radar-store.json` (override with `RADAR_DATA_FILE`; legacy `RUTEKITA_DATA_FILE` is still accepted as a fallback), with serialized transactions, atomic temp-file rename, `0600` file mode, and corrupt-file protection (never overwritten automatically).
+- **Co-ride removed (Pass 13)** — the Co-ride board, API routes, components, server helpers, types, tests, and copy were deleted. Stored legacy `posts`/`requests` keys in old store files are ignored.
 
 ### Pass 4 — Live monitor
 
@@ -49,24 +45,24 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **Community reports** — type (macet, banjir, kecelakaan, penutupan jalan, gangguan transit, lainnya), severity (rendah/sedang/tinggi), curated location, optional landmark, and description. Reports expire after 3 hours, are pruned after 7 days, cap at 5 active reports per user, and reject duplicate active reports for the same reporter/location/type. Owner-only resolution marks a report selesai.
 - **Automatic sources** — optional Waze for Cities GeoJSON feed (`WAZE_FEED_URL`, optional `WAZE_FEED_TOKEN`) parsed into Jabodetabek-bounded alerts with a 120s success / 30s error cache, stale-alert retention on refresh failure, and honest `not-configured` / `error` source states. Waze itself is never embedded: there is one map (ours), with a **Buka Waze** link that opens Waze in a new tab. An unofficial Waze endpoint is never scraped.
 - **Privacy** — report responses expose only the reporter's display name, never email; resolving is restricted to the report owner inside the serialized store transaction.
-- **Persistence** — reports live in the same file-backed JSON store as auth and co-ride data, with backward-compatible migration for older store files.
+- **Persistence** — reports live in the same file-backed JSON store as auth and scheduled-trip data, with backward-compatible migration for older store files.
 
 ### Pass 5 — Free interactive map and animation
 
-- **MapLibre GL JS + OpenFreeMap** — keyless, free interactive vector map driven by the local **RuteKita Soft** style (`/map/soft-style.json`, OpenMapTiles / OpenStreetMap data from OpenFreeMap). No API key or billing account is required.
+- **MapLibre GL JS + OpenFreeMap** — keyless, free interactive vector map driven by the local **RADAR Soft** style (`/map/soft-style.json`, OpenMapTiles / OpenStreetMap data from OpenFreeMap). No API key or billing account is required.
 - **2D/3D view** — opens flat in 2D for clarity; the `Tampilan 2D` / `Tampilan 3D aktif` toggle eases to a tilted 3D view (`pitch 48`, `bearing -14`). The soft style includes cream extruded buildings at zoom ≥ 14 using `render_height`/`render_min_height`. MapLibre controls provide zoom, compass, and attribution.
 - **Anime.js motion** — new incident markers pop in with a staggered scale/fade, the selected marker pulses, and incident cards stagger in on filter/refresh changes. All motion respects `prefers-reduced-motion`.
 - **Deterministic fallback** — if WebGL is unavailable or the vector style cannot load within 10 seconds, the panel degrades to an offline soft schematic map that still draws traffic corridors, rail/bus lines, stations, vehicles, and alerts with an honest offline badge.
-- **Optional Google Maps mode** — when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set, the RuteKita map tab uses Google Maps with a native traffic layer and falls back to the schematic on failure. Without a key, MapLibre + RuteKita Soft is used.
+- **Optional Google Maps mode** — when `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is set, the RADAR map tab uses Google Maps with a native traffic layer and falls back to the schematic on failure. Without a key, MapLibre + RADAR Soft is used.
 - **Worker asset** — `postinstall` copies the MapLibre v6 worker to `public/maplibre-gl-worker.mjs`; the component calls `maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs")` so the worker works under Next.js/Turbopack.
 
-### Pass 6 — RuteKita Soft design, and mobile-first shell
+### Pass 6 — RADAR Soft design, and mobile-first shell
 
 - **Soft map design system** — warm paper base (`#F4EFE4`), pastel water/parks/landcover, cream road ribbons, dashed rail, sand-toned 3D buildings, and Noto Sans labels. The map reads like an illustrated transit diagram rather than a satellite/real-estate map.
 - **Soft vehicle icons** — distinct rounded SVG glyphs for KRL, MRT, LRT, and bus inside pastel circular badges tinted by line colour. The same glyphs render in React cards and MapLibre DOM markers.
 - **Soft alert / monitoring signs** — six incident types (macet, banjir, kecelakaan, penutupan, gangguan-transit, lainnya) each with its own rounded glyph and pastel theme, plus a severity ring and pip (low mint, medium amber, high coral with a soft pulse when selected). Used consistently on the map, detail popover, and report cards.
 - **Live landing experience** — `/` shows the map first, layer toggles (`Lalin`, `Bus`, `Rel`, `Armada`), a horizontally scrollable "Kendaraan berjalan" rail with progress cards, selectable vehicle detail (direction, next stop, progress bar, ETA/speed), and the active-action feed beside it. Selecting an incident or vehicle updates the shared map/detail state; Escape clears vehicle selection.
-- **Mobile-first navigation** — a single global bottom tab bar on every screen size with safe-area padding (Peta, Rute, Co-ride, Jadwal), rendered once by the root layout. The landing map is sized to the viewport above the rail, card grids collapse to one column, and every page was checked for zero horizontal overflow at 360px and 390px.
+- **Mobile-first navigation** — a single global bottom tab bar on every screen size with safe-area padding (Peta, Rute, Panduan, Jadwal since Pass 12; hidden on `/mulai` since Pass 13), rendered once by the root layout. Card grids collapse to one column, and every page was checked for zero horizontal overflow at 360px and 390px. The Pass 13 map shell supersedes the earlier rail layout with a full-height map, bottom sheet, and report dialog.
 
 ### Pass 7 — Real GTFS schedule data, public transport only
 
@@ -82,14 +78,14 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **Live place search** — `GET /api/locations/search?q=&limit=` returns curated matches first, then Photon and Nominatim (OpenStreetMap) results bounded to Jabodetabek and deduped by name (see Pass 9 for Indonesian address parsing). The combobox debounces the lookup, marks live results with an `OSM` badge, and reports a degraded geocoder honestly. Free-text queries are geocoded server-side, and a picked live place is sent as `originPlace` / `destinationPlace` coordinates. Unknown ids are never geocoded.
 - **Real transit plans** — KRL and TransJakarta options are built from the GTFS schedule snapshot (boarding/alighting stations, stop counts, scheduled travel time) instead of a fixed hub heuristic.
 - **Route map with real geometry** — `RouteMapLibre` draws all option paths faintly plus the selected path highlighted, with clickable lines, origin/destination markers, a legend, and a summary card; it falls back to the schematic map on failure.
-- **Scheduled trips and reminders** — the selected route card has a **Jadwalkan** button that stores a departure time, reminder lead, and optional note. Signed-in users store trips server-side (`/api/scheduled`, `/api/scheduled/:id`); guests store them in `localStorage` (`rutekita.scheduled.v1`). The root layout resolves the session once and hands it to the client (`SignedInProvider`), so signed-out visitors never call the account endpoint and never see 401s in the console. `/scheduled` lists upcoming and past trips with done/cancel/delete actions. `ReminderCenter` polls every 25 s, shows an in-app toast at the reminder time, and mirrors it as a Web Notification when permission is granted (`rutekita.scheduled.notified.v1` keeps each trip announced once). Reminders only fire while the app is open in that browser — there is no push server, email, or SMS.
+- **Scheduled trips and reminders** — the selected route card has a **Jadwalkan** button that stores a departure time, reminder lead, and optional note. Signed-in users store trips server-side (`/api/scheduled`, `/api/scheduled/:id`); guests store them in `localStorage` (`radar.scheduled.v1`). The root layout resolves the session once and hands it to the client (`SignedInProvider`), so signed-out visitors never call the account endpoint and never see 401s in the console. `/scheduled` lists upcoming and past trips with done/cancel/delete actions. `ReminderCenter` polls every 25 s, shows an in-app toast at the reminder time, and mirrors it as a Web Notification when permission is granted (`radar.scheduled.notified.v1` keeps each trip announced once). Reminders only fire while the app is open in that browser — there is no push server, email, or SMS.
 
 ### Pass 9 — Indonesian street addresses, one map with Waze, tappable alternates, and taxis
 
 - **Complete Indonesian address search** — `src/lib/address/indonesian.ts` parses a typed query (`Jl. Swadaya Dalam No. 24`, `RT 03/RW 02`, `Kel. …`, `Kec. …`, kode pos) into street, house number, RT/RW, and query variants. `GET /api/locations/search` answers with curated places plus live OpenStreetMap results from Photon **and** Nominatim (`namedetails=1`, so OSM alternative names are searchable), bounded to Jabodetabek, deduped, cached for 6 hours, and ranked so the street the user actually typed comes first. Each suggestion shows the full hierarchy — jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kabupaten, provinsi, kode pos — wrapped (never truncated) on small screens, with an `OSM` badge on live hits. When the typed street is an OSM alternative name the row adds "Nama lain di OSM: …"; when OSM has no house number for that street the row says "Nomor rumah tidak ditemukan di OSM — titik di jalan" instead of inventing one.
 - **RT/RW** — shown only when OpenStreetMap maps them, as part of the read-only address under a picked place. The search panel has no RT/RW input columns: everything is typed in the main search box.
 - **One map, Waze reachable** — the route map and the live monitor map are ours only: there is no Waze embed and no Waze tab. Each map carries a **Buka Waze** link (`https://www.waze.com/ul?ll=…&navigate=yes`, falling back to `https://www.waze.com/live-map`) that opens Waze in a new tab.
-- **Waze congestion drawn on our map** — `GET /api/traffic/waze` reads only the official Waze for Cities feed (`WAZE_FEED_URL`, optional `WAZE_FEED_TOKEN`), accepts raw and GeoJSON jam payloads, keeps Jabodetabek lines (worst 150, decimated to 200 points), caches 120s on success / 30s on error, retains the last good data on failure, and never 500s. Jam lines are drawn on our own map in Waze's five-step colour ramp with a legend and a traffic toggle. Without the feed the map says "Kemacetan Waze belum aktif" and keeps the clearly labelled corridor estimate ("Estimasi kemacetan RuteKita · bukan sensor").
+- **Waze congestion drawn on our map** — `GET /api/traffic/waze` reads only the official Waze for Cities feed (`WAZE_FEED_URL`, optional `WAZE_FEED_TOKEN`), accepts raw and GeoJSON jam payloads, keeps Jabodetabek lines (worst 150, decimated to 200 points), caches 120s on success / 30s on error, retains the last good data on failure, and never 500s. Jam lines are drawn on our own map in Waze's five-step colour ramp with a legend and a traffic toggle. Without the feed the map says "Kemacetan Waze belum aktif" and keeps the clearly labelled corridor estimate ("Estimasi kemacetan RADAR · bukan sensor").
 - **Tappable shadow alternates** — every non-selected option is drawn as a tappable shadow line on the route map, with badges for the highlighted options; tapping a shadow line or a badge selects that route. The summary card on the map has prev/next buttons and horizontal swipe (touch), and the route list, map highlight, and summary card stay in sync. On phones the selected route is a compact summary card (title, duration, fare, prev/next) instead of the previous broken layout.
 - **Taxi options** — five metered taxi options (Blue Bird, Silver Bird, Express Taxi, GrabTaxi, Green SM) join the ride-hailing and transit options, so a search returns 13–15 options. Taxi fares are heuristic metered estimates (flag fall + per-km, minimum fare, rounded to Rp500) and are never presented as official tariffs.
 - **Handoff by device** — on a phone the primary booking action opens the provider app (documented scheme, or a verified store listing when no scheme is documented — never an invented scheme); on desktop the primary action is the official website with the app link kept as the secondary action. The other target always stays visible, and **Salin detail** remains the fallback.
@@ -110,18 +106,27 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **Monitor integration** — `getMonitorSnapshot` merges TomTom alerts with Waze/PetaBencana/news, and `sources.tomtom` reports `not-configured` / `active` / `error` with message and last fetch time. The monitor adds the **Feed lalu lintas TomTom** source row (with `© TomTom` attribution and fetch time when configured), a `tomtom` option in the source filter, and includes TomTom in the disclaimer. A failed refresh keeps the estimate, reports "Gagal dimuat", and retains the last good alerts.
 - **Configuration** — optional server-only `TOMTOM_API_KEY` (never `NEXT_PUBLIC_`) in `.env.local` and deployment environment variables; free key from https://developer.tomtom.com/. TomTom recommends its newer Orbis v2 API for new integrations, but v5/v4 remain documented and are used here.
 
-### Pass 12 — Sign-in-gated bilingual Jabodetabek guidebook
+### Pass 12 — Bilingual Jabodetabek guidebook (made public in Pass 13)
 
-- **Auth-gated guidebook pages** — `/guidebook`, `/guidebook/[slug]`, and `/guidebook/panduan` call `getCurrentUserFromCookies({ allowSessionFallback: true })` and redirect signed-out visitors to `/signin?next=<encoded path>`; sign-in or sign-up returns to the requested page. The pages are `force-dynamic` because they read the session cookie and the guide language cookie. Unknown place slugs return 404.
+- **Public read-only guidebook pages** — `/guidebook`, `/guidebook/[slug]`, and `/guidebook/panduan` need no account and never redirect to sign-in (Pass 13). They stay `force-dynamic` because they read the guide language cookie, and unknown place slugs return 404. `<SiteHeader allowSessionFallback />` still shows the signed-in account when a valid cookie is present. Signed-in fallback session claims from Pass 12 remain in place for API sessions.
 - **Serverless-safe guidebook session** — session tokens now embed optional `name` and `homeArea` display claims alongside `sub`/`exp`, signed with `AUTH_SECRET`. `getCurrentUserFromCookies` still prefers the store record, but guidebook pages pass `allowSessionFallback: true` (and `<SiteHeader allowSessionFallback />`) so a valid signed cookie resolves a display-only viewer when Vercel page functions cannot see the ephemeral account file. Other routes keep store-backed auth. Claims are length-validated, tampering fails signature verification, and legacy tokens without claims still verify for API sessions but do not trigger the fallback.
 - **Dataset and validation** — `src/content/guidebook/places.json` holds 50 bilingual places (26 sightseeing, 13 food, 11 accommodation) across Jakarta, Bogor, Depok, Tangerang, Bekasi, and Kepulauan Seribu. `basics.json` holds 10 bilingual practical articles: `arriving-cgk`, `public-transport-101`, `payments-emoney-qris`, `apps-to-install`, `etiquette-and-safety`, `rainy-season`, `peak-hours`, `halal-food`, `connectivity-sim`, and `emergency-health`. `scripts/validate-guidebook.mjs` checks counts, unique slugs, region/category coverage, both languages, Jabodetabek bounds, `lastVerified`, and rejects broken records; `tests/guidebook.test.ts` runs it.
-- **Taxonomy and helpers** — `src/content/guidebook/taxonomy.ts` defines categories, six regions (including `Kepulauan Seribu` → `Thousand Islands` in English), price bands, and category accent colours. `src/lib/guidebook/data.ts` loads the bundled JSON and exposes `getAllPlaces`, `getAllBasics`, `getPlaceBySlug`, `getBasicsBySlug`, `nearestTransit` (nearest GTFS stations/stops with line, distance, and walking estimate at 4.5 km/h, max 4 km, limit 5), `nearbyPlaces` (same-category/region scoring, limit 4), and `guidePlaceToPlaceInput` (route-planner place with id `geo:guide:<slug>`). `filter.ts` performs case/accent-insensitive bilingual search plus category/region filters; `lang.ts`/`langShared.ts` read and write the `rutekita.guide.lang` cookie (`id` default, `en` persisted for 1 year); `ui.ts` holds guide-only ID/EN copy.
+- **Taxonomy and helpers** — `src/content/guidebook/taxonomy.ts` defines categories, six regions (including `Kepulauan Seribu` → `Thousand Islands` in English), price bands, and category accent colours. `src/lib/guidebook/data.ts` loads the bundled JSON and exposes `getAllPlaces`, `getAllBasics`, `getPlaceBySlug`, `getBasicsBySlug`, `nearestTransit` (nearest GTFS stations/stops with line, distance, and walking estimate at 4.5 km/h, max 4 km, limit 5), `nearbyPlaces` (same-category/region scoring, limit 4), and `guidePlaceToPlaceInput` (route-planner place with id `geo:guide:<slug>`). `filter.ts` performs case/accent-insensitive bilingual search plus category/region filters; `lang.ts`/`langShared.ts` read and write the `radar.guide.lang` cookie (`id` default, `en` persisted for 1 year); `ui.ts` holds guide-only ID/EN copy.
 - **Browse UI** — `GuidebookApp` renders the hero, language toggle, search input, category and region filter chips (horizontally scrollable), result count, reset, empty state with reset, list/map toggle, and basics cards. Place cards show the localized region label. `GuideMap` uses MapLibre with `/map/soft-style.json`, category-coloured markers, `data-status` (`loading`/`ready`/`failed`), a schematic fallback, and a 10 s load timeout; compact cards sit beside the map and stay in sync with the selected marker. The existing `public/maplibre-gl-worker.mjs` worker is reused.
 - **Detail page** — `src/app/guidebook/[slug]/page.tsx` shows localized title/area/category, summary, description, tips, hours, price band, accessibility labels, last verified date, transport note, official and source links, nearby places, a MapLibre map, and the **Cara ke sini** block with nearest public transport (labelled as an estimate) and **Buka di Cari rute** → `/routes?to=<slug>`. `generateMetadata` localizes the title and description.
 - **Route planner handoff** — `/routes?to=<slug>` resolves the guide place server-side, converts it via `guidePlaceToPlaceInput` and `locationFromPlaceInput`, and passes `destinationPlace` into the route request (live routing, falling back to the offline engine). The planner prefills the destination input and returns normal options. An unknown `to` slug renders an inline `route-guide-notice` and falls back to the sample route. Existing Pass 1–11 planner flows are unchanged.
 - **Visitor basics** — `/guidebook/panduan` renders the 10 anchored bilingual articles with the shared language toggle and a back link to the guide.
-- **Navigation** — `PrimaryNav` adds the fifth bottom-tab item **Panduan** (`nav-guidebook`, Compass icon) and switches to a five-column grid; verified at 390px without overflow.
-- **Auth copy** — the sign-in and sign-up pages now mention opening the Jabodetabek guidebook alongside co-ride.
+- **Navigation** — `PrimaryNav` carries **Panduan** (`nav-guidebook`, Compass icon). After Co-ride was removed in Pass 13 the bar has four items in `grid-cols-4` (Peta, Rute, Panduan, Jadwal); verified at 390px without overflow.
+- **Auth copy** — the sign-in and sign-up pages explain that the guidebook is public and that an account is for sending community reports and syncing scheduled trips and reminders.
+
+### Pass 13 — RADAR rebrand, public guidebook, mobile map home, and landing page
+
+- **Rename** — visible product name, package name (`radar-jabodetabek`), docs, tests, cookies (`radar_session`, `radar.guide.lang`), localStorage keys (`radar.scheduled.v1`, `radar.scheduled.notified.v1`), handoff `source=radar`, map style name (`RADAR Soft`), and env names moved from RuteKita to RADAR. `RUTEKITA_DATA_FILE` is still read as a fallback so existing deployments keep working. No em dash in UI copy.
+- **Brand** — Sweep Pulse logo (`src/components/BrandMark.tsx`, solid dot plus two open concentric arcs in `currentColor`), RADAR wordmark, and simplified favicon (`src/app/icon.svg`). Palette and usage rules live in `DESIGN.md`.
+- **Co-ride removed** — pages, API routes, components, helpers, types, and tests deleted; `/coride` returns 404; auth default fallback is `/`.
+- **Public guidebook** — removed the sign-in gate from all three guidebook routes; public copy explains the real account benefits (report road conditions, sync scheduled trips and reminders).
+- **Mobile-app-first map home** — `src/app/page.tsx` renders `.rk-map-home` at `calc(100dvh - 58px - safe-area)`. `LiveMonitor` adds floating header/search/status controls, a layers popover, 2D/3D toggle, a **+ Lapor** floating action button opening `ReportDialog` (native `<dialog>`, report grid, signed-out gate), and `MapHomeSheet` (peek 90px / half / full on mobile, fixed 400px side panel on desktop) with **Laporan**, **Pengingat**, **Armada**, and **Info** tabs. MapLibre starts at a closer mobile zoom, puts zoom/compass bottom-right and compact attribution bottom-left, both offset clear of the sheet and FAB. Soft badges shrink slightly at ≤ 640px; incident and vehicle hit areas are 44px.
+- **Standalone landing page `/mulai`** — product-led page with a real map screenshot (`public/landing/radar-peta.png`, eager + `fetchPriority="high"`), real counts computed from the bundled guidebook JSON (50 places, 10 basics, 6 regions), real controls and external links, and a footer that stays visible on mobile. `PrimaryNav` returns `null` on `/mulai`, and `body:has(.rk-landing)` removes the bottom-nav padding.
 
 ### Not included (out of documented scope)
 
@@ -136,7 +141,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — the landing screen is the live soft map; route planning lives at `/routes`, scheduled trips at `/scheduled`, and the sign-in-gated bilingual guidebook at `/guidebook` (with visitor basics at `/guidebook/panduan`). The app works without any environment variables: route search uses keyless OpenStreetMap geocoding (Photon) and road routing (OSRM with a Valhalla fallback) and degrades to the offline heuristic when those services are unreachable, route maps use MapLibre + OpenFreeMap with the local RuteKita Soft style, transit schedules are bundled from `src/lib/transit/schedule-snapshot.json`, data persists to the local file store, and a local auth secret is auto-generated.
+Open [http://localhost:3000](http://localhost:3000) — the map home is the live soft map; route planning lives at `/routes`, scheduled trips at `/scheduled`, the public bilingual guidebook at `/guidebook` (with visitor basics at `/guidebook/panduan`), and the standalone landing page at `/mulai`. The app works without any environment variables: route search uses keyless OpenStreetMap geocoding (Photon) and road routing (OSRM with a Valhalla fallback) and degrades to the offline heuristic when those services are unreachable, route maps use MapLibre + OpenFreeMap with the local RADAR Soft style, transit schedules are bundled from `src/lib/transit/schedule-snapshot.json`, data persists to the local file store, and a local auth secret is auto-generated.
 
 Optional configuration:
 
@@ -144,13 +149,13 @@ Optional configuration:
 cp .env.example .env.local
 ```
 
-- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` — optional. Enables Google Maps for route maps and the monitor map's traffic layer. A Google Cloud billing account and referrer-restricted browser key are required; Google's free monthly usage tier applies. When empty, route maps and `/` use MapLibre + OpenFreeMap with RuteKita Soft (free, no key).
+- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` — optional. Enables Google Maps for route maps and the monitor map's traffic layer. A Google Cloud billing account and referrer-restricted browser key are required; Google's free monthly usage tier applies. When empty, route maps and `/` use MapLibre + OpenFreeMap with RADAR Soft (free, no key).
 - `WAZE_FEED_URL` — optional. Waze for Cities feed URL. Alerts feed the monitor, and jam lines are drawn on our own route map. Empty shows the feed as "Belum dikonfigurasi".
 - `WAZE_FEED_TOKEN` — optional Bearer token sent with `WAZE_FEED_URL` requests.
 - `TOMTOM_API_KEY` — optional but recommended for live road data. Server-only free-tier TomTom Traffic key ("Start building" plan, no credit card: 2,500 non-tile requests/day and 50,000 tile requests/day). Enables Jabodetabek incidents and `relative0` flow tiles on the live map; empty keeps TomTom off and the labelled corridor estimate on. Never prefix with `NEXT_PUBLIC_`.
 - `SOCIAL_X_ACCOUNTS` — optional. Comma-separated `handle: Label` pairs for the official X panel (defaults to six verified Jakarta traffic/transport accounts).
 - `AUTH_SECRET` — secret used to sign the session cookie. Set a long random value for deployments. If empty, a random 32-byte secret is generated once and stored at `.data/auth-secret` (mode `0600`) so local sessions survive restarts.
-- `RUTEKITA_DATA_FILE` — overrides the JSON store path (default `.data/rutekita-store.json`). Useful for isolating tests.
+- `RADAR_DATA_FILE` — overrides the JSON store path (default `.data/radar-store.json`). Useful for isolating tests.
 - `DATABASE_URL` — reserved and unused; the MVP persists to the file-backed store.
 
 Production locally:
@@ -170,7 +175,7 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run sync:transit` | Rebuild `src/lib/transit/schedule-snapshot.json` from public GTFS feeds (cached under `.cache/transit-gtfs`) |
 | `node scripts/validate-guidebook.mjs` | Validate the bundled guidebook dataset (50 places, 10 basics, bilingual fields, bounds, slugs) |
-| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, co-ride, monitor, TomTom feed/tile proxy, GTFS schedule network/style, guidebook dataset/search/helpers) |
+| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, monitor, TomTom feed/tile proxy, GTFS schedule network/style, guidebook dataset/search/helpers) |
 | `npm run test:e2e` | Playwright browser tests using installed Google Chrome (starts dev server on port 3100) |
 | `postinstall` | Copies the installed MapLibre worker to `public/maplibre-gl-worker.mjs` |
 
@@ -179,22 +184,21 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 ```
 src/
   app/
-    page.tsx                         Live monitor landing (/): soft map + actions + vehicle progress
+    page.tsx                         Map home (/): full-screen map + bottom sheet + report dialog
+    mulai/page.tsx                   Standalone landing page (no bottom nav)
     routes/page.tsx                  Route planner and results
     signin/, signup/                 Auth pages (redirect signed-in users)
-    coride/page.tsx                  Co-ride board (gate when signed out)
-    guidebook/page.tsx               Guidebook browse (auth-gated; search, filters, list/map)
-    guidebook/[slug]/page.tsx        Guidebook place detail + "Cara ke sini" (auth-gated)
-    guidebook/panduan/page.tsx       Guidebook visitor basics articles (auth-gated)
+    guidebook/page.tsx               Public guidebook browse (search, filters, list/map)
+    guidebook/[slug]/page.tsx        Public guidebook place detail + "Cara ke sini"
+    guidebook/panduan/page.tsx       Public guidebook visitor basics articles
     scheduled/page.tsx               Scheduled trips list
     monitor/page.tsx                 Legacy redirect to /
+    icon.svg                         Simplified Sweep Pulse favicon
     api/routes/search/route.ts       POST /api/routes/search
     api/locations/search/route.ts    GET /api/locations/search (curated + OpenStreetMap)
     api/scheduled/route.ts           GET/POST scheduled trips (auth)
     api/scheduled/[id]/route.ts      PATCH/DELETE a scheduled trip (owner)
     api/auth/{signup,login,logout,me}/route.ts
-    api/coride/route.ts              GET/POST co-ride list & posts
-    api/coride/[id]/request/route.ts POST request, PATCH accept/decline
     api/monitor/route.ts             GET public monitor snapshot
     api/monitor/reports/route.ts     POST create community report (auth)
     api/monitor/reports/[id]/route.ts PATCH resolve report (owner)
@@ -203,7 +207,7 @@ src/
     layout.tsx, globals.css          Fonts, theme tokens, base styles, soft badge/marker styles
   components/
     CommuterApp.tsx                  Client orchestration, fetch lifecycle, selection, sorting
-    PrimaryNav.tsx                   Global bottom tab bar (Peta, Rute, Panduan, Co-ride, Jadwal)
+    PrimaryNav.tsx                   Global bottom tab bar (Peta, Rute, Panduan, Jadwal; hidden on /mulai)
     SearchPanel.tsx, LocationCombobox.tsx (curated + live OpenStreetMap lookup)
     RouteList.tsx, RouteCard.tsx     Results, cards, badges, leg timeline, schedule action
     RouteHandoff.tsx                 Handoff panel, clipboard fallback, disclosure
@@ -211,12 +215,15 @@ src/
     scheduled/                       ScheduleTripButton, ScheduledTripsView, BrowserNotificationButton
     map/                             MapPanel switcher, RouteMapLibre, GoogleRouteMap, FallbackMap,
                                      MapOverlays, geometry
-    monitor/                         LiveMonitor, MonitorMapPanel, MonitorMapLibre,
-                                     GoogleMonitorMap, MonitorSchematicMap, VehicleProgressRail, monitorMeta
+    monitor/                         LiveMonitor, MapHomeSheet, ReportDialog, MonitorMapPanel,
+                                     MonitorMapLibre, GoogleMonitorMap, MonitorSchematicMap,
+                                     VehicleProgressRail, SocialFeedPanel, monitorMeta
+    landing/LandingHeader.tsx        Landing header (brand, anchors, account links)
+    Brand.tsx, BrandMark.tsx         RADAR wordmark and Sweep Pulse mark
+    SiteFooter.tsx                   Footer (alwaysVisible on /mulai)
     softmap/icons.tsx                Soft vehicle glyphs + incident badge SVG/HTML system
     SiteHeader.tsx, AuthNav.tsx      Server-rendered session-aware navigation
     auth/                            Sign-in/sign-up forms, styles, safe next-URL guard
-    coride/                          CoRideBoard, CoRideGate, WIB formatting helpers
     guidebook/                       GuidebookApp, GuideMap, GuideLangToggle
   lib/
     engine/locations.ts              52 Jabodetabek locations, quick samples, resolver
@@ -239,7 +246,6 @@ src/
     server/store.ts                  File-backed JSON store with serialized atomic transactions
     server/auth.ts                   scrypt hashing, HMAC session cookie, validators
     server/session.ts                Cookie-based current-user lookup (+ signed-token fallback for guidebook)
-    server/coride.ts                 WIB time parsing, filters, privacy rules, co-ride mutations
     server/monitor.ts                Report validation/TTL/caps, Waze feed parsing/cache, snapshot
     server/http.ts                   JSON responses, body parsing, API error helpers
     guidebook/data.ts                Dataset loaders, nearestTransit, nearbyPlaces, route placeholder input
@@ -247,9 +253,9 @@ src/
     guidebook/lang.ts, langShared.ts Guide language cookie + normalization
     guidebook/ui.ts                  Guidebook ID/EN UI strings
   content/guidebook/                 places.json (50 places), basics.json (10 articles), taxonomy.ts
-  types/                             commute.ts, auth.ts, coride.ts, monitor.ts, scheduled.ts, traffic.ts, guidebook.ts
+  types/                             commute.ts, auth.ts, monitor.ts, scheduled.ts, traffic.ts, guidebook.ts
 public/
-  map/soft-style.json                RuteKita Soft MapLibre style (OpenFreeMap vector tiles)
+  map/soft-style.json                RADAR Soft MapLibre style (OpenFreeMap vector tiles)
   maplibre-gl-worker.mjs             MapLibre worker copied by postinstall
 scripts/
   sync-maplibre-worker.mjs           Copies MapLibre's worker bundle to public/ on postinstall
@@ -259,7 +265,7 @@ tests/
   routes.test.ts                     Engine + search API unit suite
   hardening.test.ts                  Exhaustive pair sweep, time/API edge cases (Pass 1 QA)
   pass2.test.ts                      Handoff builder, deep links, copy text, engine attachment
-  pass3.test.ts                      Auth, co-ride API, privacy, concurrency, WIB parsing
+  pass3.test.ts                      Auth API, session cookie, privacy/concurrency, session claims
   pass4.test.ts                      Monitor reports, privacy, caps/TTL, Waze parsing/cache/snapshot
   softmap.test.ts                    GTFS schedule network, vehicle resolver, traffic levels, style, icons
   live.test.ts                       Live engine (geocode, OSRM/Valhalla, degradation), place search API
@@ -273,10 +279,10 @@ tests/
 e2e/
   pass1.spec.ts, hardening.spec.ts   Pass 1 browser flows (desktop + mobile)
   pass2.spec.ts                      Handoff + badges flows (desktop + mobile)
-  pass3.spec.ts                      Two-browser auth/co-ride privacy lifecycle + gate
-  pass4.spec.ts                      Live soft map landing, vehicles/layers, offline fallback, mobile nav
+  pass3.spec.ts                      Sign up, sign in, sign out, session persistence, protected report gate
+  pass4.spec.ts                      Map home shell, vehicles/layers, schedule estimates, offline fallback, mobile nav
   pass10.spec.ts, pass11.spec.ts     PetaBencana/news/X panel; TomTom unconfigured + active feed/legend/tile proxy
-  guidebook.spec.ts                  Guidebook gate, signup/browse/search/filter/map/language/detail/route prefill/basics, 390px overflow
+  guidebook.spec.ts                  Public guidebook browse/search/filter/map/language/detail/route prefill/basics, 390px overflow
 ```
 
 ### Search API
@@ -326,19 +332,6 @@ All endpoints return JSON with `Cache-Control: no-store`; errors use `{ error: {
 
 `PublicUser` is `{ id, name, email, homeArea, createdAt }` — password hashes are never returned.
 
-### Co-ride API
-
-All routes require the session cookie (`401 UNAUTHENTICATED` when missing or invalid).
-
-| Endpoint | Request | Behavior / errors |
-| --- | --- | --- |
-| `GET /api/coride?originId=&destinationId=&date=` | — | `200 { posts, myPosts, myRequests }`. Invalid location ids or date format → `400 INVALID_FILTER`. Filters are optional. |
-| `POST /api/coride` | `{ originId, destinationId, departureTime, seatsAvailable, exactPickup, exactDropoff, notes? }` | `201 { post }`. Departure accepts `YYYY-MM-DDTHH:mm` (WIB) or ISO 8601 with offset and must be in the future. Seats 1–6; exact fields 3–200 chars; notes ≤ 300; origin ≠ destination. |
-| `POST /api/coride/:id/request` | `{ message? }` (body optional) | `201 { request }`. Errors: `404 POST_NOT_FOUND`, `400 OWN_POST`, `409 POST_EXPIRED`, `409 POST_FULL`, `409 DUPLICATE_REQUEST`. |
-| `PATCH /api/coride/:id/request` | `{ requestId, action: "accept" \| "decline" }` | `200 { request, post }` (author only). Errors: `403 FORBIDDEN`, `404 POST_NOT_FOUND`/`REQUEST_NOT_FOUND`, `409 REQUEST_NOT_PENDING`/`POST_FULL`. Accepting decrements seats and sets status `full` at 0. |
-
-Privacy: browse `posts` never include own posts or past/non-open/full posts; `exactPickup`/`exactDropoff` appear only when the viewer's request on that post is `accepted` (or in the owner's `myPosts`). `myRequests` reveals exact fields only after acceptance. Other users are summarized as `{ id, name, homeArea }`.
-
 ### Monitor API
 
 | Endpoint | Request | Behavior / errors |
@@ -353,7 +346,7 @@ Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older
 
 | Source | Key / cost | Default |
 | --- | --- | --- |
-| MapLibre GL JS + OpenFreeMap (RuteKita Soft style) | Free, keyless | Yes for the main landing map tab |
+| MapLibre GL JS + OpenFreeMap (RADAR Soft style) | Free, keyless | Yes for the main landing map tab |
 | GTFS Schedule transit estimates (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) | Built in from public feeds; no key | Always on; labelled as schedule estimates, not live GPS |
 | Estimated road traffic corridors | Built in heuristic | Always available; labelled as estimates, not sensors. Hidden and replaced by live TomTom flow tiles while TomTom is active |
 | TomTom Traffic (incidents + `relative0` flow tiles) | Free tier server key (`TOMTOM_API_KEY`), 2,500 non-tile + 50,000 tile requests/day | Off until the key is set; live incidents (150 cap) and flow tiles proxied via `/api/traffic/tomtom/:z/:x/:y`; legend swaps to the live TomTom row; attribution **© TomTom**; no scraping |
@@ -368,17 +361,17 @@ Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older
 
 - Road distance, duration, and geometry come from OSRM (or Valhalla) when a routing service answers; otherwise the engine falls back to haversine × 1.28 with 22 km/h car and 27 km/h motorcycle speeds plus access time.
 - Weekday peaks: 06:30–09:30 and 16:00–19:30 WIB. Off-peak traffic multiplier stays near 1.0–1.12; peak car multiplier starts at 1.28–1.30 and rises with distance and cross-region travel.
-- Ride-hailing fares, congestion multipliers, and walk/feeder access remain deterministic heuristics — not live operator quotes or live traffic. When TomTom Traffic is active, the map's flow layer is live TomTom data (© TomTom) rather than a RuteKita estimate; incident cards carry TomTom's reported time and delay. Transit times and stops come from the GTFS schedule snapshot. The response and UI label each source honestly.
+- Ride-hailing fares, congestion multipliers, and walk/feeder access remain deterministic heuristics — not live operator quotes or live traffic. When TomTom Traffic is active, the map's flow layer is live TomTom data (© TomTom) rather than a RADAR estimate; incident cards carry TomTom's reported time and delay. Transit times and stops come from the GTFS schedule snapshot. The response and UI label each source honestly.
 - Handoff app schemes are best-effort app-opening links with a prefill query; provider apps may ignore unknown parameters or change schemes. The copy fallback and official web links cover cases where the app does not open.
 
 ## Verification
 
 - `npm run typecheck` — clean
-- `npm test` — 238/238 passing across 15 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/co-ride/privacy/concurrency + session claim/fallback/tamper checks, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config, Pass 11 TomTom incident mapping/filter/cap, split-bbox coverage/merge/dedupe, tile URL validation, cached fetch/error/stale behavior, snapshot merge, legend swap, and tile proxy route, and Pass 12 guidebook dataset validation, bilingual filtering/search, language normalization, nearest transit/nearby helpers, and route planner place input). No test touches the network: every remote call is injected or stubbed.
+- `npm test` — 231/231 passing across 15 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/privacy/concurrency + session claim/fallback/tamper checks, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config, Pass 11 TomTom incident mapping/filter/cap, split-bbox coverage/merge/dedupe, tile URL validation, cached fetch/error/stale behavior, snapshot merge, legend swap, and tile proxy route, and Pass 12 guidebook dataset validation, bilingual filtering/search, language normalization, nearest transit/nearby helpers, and route planner place input). No test touches the network: every remote call is injected or stubbed.
 - `npm run build` — production build succeeds (all routes dynamic because the root layout resolves the session for the guest/account split)
-- `npm run test:e2e` — 30/30 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 + 4 Pass 4 live soft map landing, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow + 2 Pass 11 TomTom unconfigured state and mocked active feed/legend/tile proxy flows + 3 Pass 12 auth gate, guidebook signup/browse/search/filter/map/language/detail/route prefill/basics flow, and 390px mobile overflow checks)
+- `npm run test:e2e` — 30/30 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 auth-only + 4 Pass 4 map home, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow + 2 Pass 11 TomTom unconfigured state and mocked active feed/legend/tile proxy flows + 3 Pass 12 public guidebook browse/search/filter/map/language/detail/route prefill/basics flow and 390px mobile overflow checks)
 
-Pass 12 was verified with 14 guidebook unit tests plus the session-claim/fallback test in `tests/pass3.test.ts`, 3 new Playwright tests, and a Chrome run against a local production build at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). Signed out, `/guidebook`, `/guidebook/monas`, and `/guidebook/panduan` redirected to `/signin?next=…` and rendered no guide content. Sign-up returned to `/guidebook`, which listed 50 cards; search "monas" narrowed to 1 card; Kuliner showed 13 places and Kuliner + Jakarta 8; reset restored 50. Map view reached `data-status="ready"` with 50 markers; the EN toggle persisted `rutekita.guide.lang=en`, rendered "Thousand Islands" for Kepulauan Seribu (3 cards), and switched the Monas detail heading to "National Monument (Monas)" with 5 nearest-transit entries and 4 nearby cards. **Buka di Cari rute** opened `/routes?to=monas` with destination prefilled to "National Monument (Monas)" and 15 route options; an unknown slug showed the inline notice; `/guidebook/panduan` showed 10 articles. On mobile 390×844, the 50-card list, map (50 markers), detail, and basics pages all reported zero horizontal overflow and the five-tab nav fit within the viewport. Both runs produced zero console errors and zero page errors. The e2e suite mocks `/map/soft-style.json` for deterministic map assertions.
+Pass 13 was verified with typecheck, 231 unit tests, 30 Playwright e2e tests, a production build, and Chrome runs against the production build at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). `/guidebook`, `/guidebook/monas`, and `/guidebook/panduan` are public (no redirect) and `/coride` returns 404. `/mulai` shows the real map screenshot (`naturalWidth` 1440) with the bottom nav hidden and the footer visible; the map home renders the full-height map with the bottom sheet in peek, tabs switch content, and `+ Lapor` opens the report dialog with the signed-in gate when signed out. Zero console errors, zero page errors, and zero horizontal overflow on `/`, `/mulai`, and `/guidebook`. Pass 12's guidebook checks still hold: `/guidebook` lists 50 cards; search "monas" narrowed to 1 card; Kuliner showed 13 places and Kuliner + Jakarta 8; reset restored 50. Map view reached `data-status="ready"` with 50 markers; the EN toggle persisted `radar.guide.lang=en`, rendered "Thousand Islands" for Kepulauan Seribu (3 cards), and switched the Monas detail heading to "National Monument (Monas)" with 5 nearest-transit entries and 4 nearby cards. **Buka di Cari rute** opened `/routes?to=monas` with destination prefilled to "National Monument (Monas)" and 15 route options; an unknown slug showed the inline notice; `/guidebook/panduan` showed 10 articles. On mobile 390×844, the 50-card list, map (50 markers), detail, and basics pages all reported zero horizontal overflow and the five-tab nav fit within the viewport. Both runs produced zero console errors and zero page errors. The e2e suite mocks `/map/soft-style.json` for deterministic map assertions.
 
 Pass 11 was verified with 21 unit tests and Playwright in Google Chrome at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). With `TOMTOM_API_KEY` unset, the real server reported **Belum dikonfigurasi**, kept the estimate legend, offered the TomTom source-filter option, produced no TomTom alert cards or markers, and made zero `/api/traffic/tomtom/` tile requests. With a mocked active snapshot and PNG tile route, the source row showed **Aktif**, `© TomTom`, and the fetch time; the legend swapped to **Arus lalu lintas TomTom · live** (`data-live="true"`) with no estimate row; the TomTom alert card/marker and source filter worked; and the map fetched tiles only through `/api/traffic/tomtom/:z/:x/:y`, never `api.tomtom.com`, with zero console/page errors and zero horizontal overflow. The live TomTom endpoints were also exercised with a real free-tier key supplied via `.env.local` (not committed): both split bboxes returned HTTP 200 (999 raw incidents merged and capped to the newest 150), and the `relative0` flow tile returned a 200 PNG through the real API. No `TOMTOM_API_KEY` is stored in the repository; add a free key locally and on Vercel to activate it.
 
@@ -388,4 +381,4 @@ Pass 9 was exercised in Chrome against the production build at 1440×1000 and 39
 
 Route search, scheduling, and the map were exercised in Chrome against the production build at 1440×1000 and 390×844: typing "Cibubur Junction" and "Menteng" returned live OpenStreetMap suggestions, the search answered `200` with `dataSources { geocoding: "osm", routing: "osrm", transit: "gtfs", live: true }`, the Cibubur Junction → Sudirman search rendered 10 options with real road distances (24.9 km rides, 31.9 km KRL, 34.6 km KRL + GoRide, 26.7 km TransJakarta, 37.3 km Park & Ride + KRL), the MapLibre map drew the selected option on OpenFreeMap tiles, and "Jadwalkan" saved a trip that then appeared on `/scheduled`. As a guest the trip is kept in `localStorage`; signed in it is stored on the server, survives a reload, and can be marked done. Both runs produced zero console errors, zero page errors, and zero horizontal overflow.
 
-The keyless MapLibre + OpenFreeMap map using the local RuteKita Soft style, soft incident/vehicle markers, 2D/3D toggle, layer toggles, vehicle detail, and schedule-based vehicle movement were exercised in Chrome against the production build with real OpenFreeMap tiles: 57 active public-transport vehicles and cards at 15:06 WIB, markers moving between samples, zero console/page errors, zero failed requests, zero horizontal overflow at 390×844, and the vehicle rail ending above the bottom tab bar (774px vs 785px). E2E monitor flows mock the style endpoint for deterministic runs and also verify the soft schematic fallback. Live Google Maps rendering requires a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`; the Google mode compiles, handles load/auth failures, and degrades to the same schematic fallback. The Waze automatic feed was verified with fixture payloads and mocked routes because `WAZE_FEED_URL` requires partner credentials. Public-transport vehicle positions, ETAs, and speeds are schedule-based estimates from bundled GTFS timetables — not operator GPS — and road congestion levels are estimated from WIB peak-hour heuristics, not live sensors. The file-backed store is intended for a single local Node process; running multiple server instances against the same file is not supported.
+The keyless MapLibre + OpenFreeMap map using the local RADAR Soft style, soft incident/vehicle markers, 2D/3D toggle, layer toggles, vehicle detail, and schedule-based vehicle movement were exercised in Chrome against the production build with real OpenFreeMap tiles. In Pass 13 the map fills the viewport above the bottom tab bar at 390×844, attribution sits above the FAB, and the bottom sheet starts in peek so the FAB stays tappable. E2E monitor flows mock the style endpoint for deterministic runs and also verify the soft schematic fallback. Live Google Maps rendering requires a valid `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`; the Google mode compiles, handles load/auth failures, and degrades to the same schematic fallback. The Waze automatic feed was verified with fixture payloads and mocked routes because `WAZE_FEED_URL` requires partner credentials. Public-transport vehicle positions, ETAs, and speeds are schedule-based estimates from bundled GTFS timetables — not operator GPS — and road congestion levels are estimated from WIB peak-hour heuristics, not live sensors. The file-backed store is intended for a single local Node process; running multiple server instances against the same file is not supported.

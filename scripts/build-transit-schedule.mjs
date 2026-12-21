@@ -23,7 +23,7 @@ const CACHE = path.join(ROOT, ".cache", "transit-gtfs");
 const FEEDS = {
   krl: {
     url: "https://github.com/open-krl/pipeline/releases/latest/download/krl_gtfs_v1.zip",
-    userAgent: "RuteKita/1.0 (+https://github.com/open-krl)",
+    userAgent: "RADAR/1.0 (+https://github.com/open-krl)",
   },
   tj: {
     url: "https://gtfs.transjakarta.co.id/files/file_gtfs.zip",
@@ -31,15 +31,15 @@ const FEEDS = {
   },
   mrt: {
     url: "https://modahub.petakpeta.com/gtfs/mrt-jakarta.zip",
-    userAgent: "RuteKita/1.0",
+    userAgent: "RADAR/1.0",
   },
   lrt: {
     url: "https://modahub.petakpeta.com/gtfs/lrt-jakarta.zip",
-    userAgent: "RuteKita/1.0",
+    userAgent: "RADAR/1.0",
   },
   lrtjb: {
     url: "https://modahub.petakpeta.com/gtfs/lrt-jabodebek.zip",
-    userAgent: "RuteKita/1.0",
+    userAgent: "RADAR/1.0",
   },
 };
 

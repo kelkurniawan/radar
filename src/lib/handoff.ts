@@ -21,7 +21,7 @@ export interface HandoffProviderMeta {
 }
 
 // MyBluebird books Blue Bird and Silver Bird; no documented app scheme exists, so the
-// store listings are the only app links RuteKita can honestly offer.
+// store listings are the only app links RADAR can honestly offer.
 const MYBLUEBIRD_STORE_URLS: HandoffStoreUrls = {
   android: "https://play.google.com/store/apps/details?id=com.seatech.bluebird",
   ios: "https://itunes.apple.com/us/app/my-blue-bird-taxi/id476533261?mt=8",
@@ -71,7 +71,7 @@ export const HANDOFF_PROVIDERS: Record<HandoffProvider, HandoffProviderMeta> = {
     appName: "Express Taxi",
     webFallbackUrl: "https://expressgroup.co.id",
     bookingNote:
-      "Pemesanan via telepon 1500122 atau WhatsApp — RuteKita tidak menautkan aplikasi karena tidak ada tautan aplikasi resmi yang terverifikasi.",
+      "Pemesanan via telepon 1500122 atau WhatsApp — RADAR tidak menautkan aplikasi karena tidak ada tautan aplikasi resmi yang terverifikasi.",
   },
   greensm: {
     providerName: "Green SM",
@@ -106,15 +106,15 @@ export const HANDOFF_SERVICES: Record<string, HandoffServiceMeta> = {
 
 export const LAST_MILE_GORIDE_NOTE = "Lanjutkan GoRide dari stasiun ke tujuan.";
 
-export const HANDOFF_SOURCE = "rutekita";
+export const HANDOFF_SOURCE = "radar";
 
 export const HANDOFF_DISCLOSURE =
   "Tautan aplikasi membuka aplikasi bila terpasang dan tidak memesan otomatis. Jika tidak terbuka, salin detail perjalanan lalu tempel di aplikasi.";
 
 const DISCLAIMER_DIRECT =
-  "Estimasi heuristik RuteKita — bukan tarif resmi operator. Cek harga final di aplikasi.";
+  "Estimasi heuristik RADAR — bukan tarif resmi operator. Cek harga final di aplikasi.";
 const DISCLAIMER_LAST_MILE =
-  "Estimasi heuristik RuteKita untuk leg GoRide saja — bukan tarif resmi operator dan tarif KRL dihitung terpisah.";
+  "Estimasi heuristik RADAR untuk leg GoRide saja — bukan tarif resmi operator dan tarif KRL dihitung terpisah.";
 
 export interface HandoffTripContext {
   from: HandoffPlace;
@@ -162,7 +162,7 @@ type CopyTextSource = Pick<
 export function buildHandoffCopyText(handoff: CopyTextSource, departureLabel?: string): string {
   const label = departureLabel?.trim() || handoff.departureLabel;
   const lines = [
-    `RuteKita — ${handoff.service} via ${handoff.appName}${handoff.scope === "last-mile" ? " (last mile)" : ""}`,
+    `RADAR — ${handoff.service} via ${handoff.appName}${handoff.scope === "last-mile" ? " (last mile)" : ""}`,
     `Dari: ${handoff.from.name}`,
     `Ke: ${handoff.to.name}`,
     `Berangkat: ${label}`,
@@ -330,7 +330,7 @@ function disclosureFor(handoff: RouteHandoff, primary: HandoffLink | null): stri
   if (primary?.kind === "web") {
     return `Tautan membuka situs resmi ${handoff.providerName} dan tidak memesan otomatis. Salin detail perjalanan sebagai cadangan.`;
   }
-  return `RuteKita tidak menautkan aplikasi atau situs untuk ${handoff.providerName}. Salin detail perjalanan lalu pesan langsung ke operator.`;
+  return `RADAR tidak menautkan aplikasi atau situs untuk ${handoff.providerName}. Salin detail perjalanan lalu pesan langsung ke operator.`;
 }
 
 /**

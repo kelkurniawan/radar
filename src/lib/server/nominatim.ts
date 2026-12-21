@@ -8,7 +8,7 @@ import { JABODETABEK_BOUNDS, type NominatimAddressFields } from "@/lib/address/i
  */
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "RuteKita/1.0 (open-source commuter demo; local use)";
+const USER_AGENT = "RADAR/1.0 (open-source commuter demo; local use)";
 const MIN_INTERVAL_MS = 1100;
 const REQUEST_TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -61,18 +61,18 @@ interface ThrottledState {
 }
 
 const globalState = globalThis as typeof globalThis & {
-  __rutekitaNominatim?: ThrottledState;
+  __radarNominatim?: ThrottledState;
 };
 
 function state(): ThrottledState {
-  if (!globalState.__rutekitaNominatim) {
-    globalState.__rutekitaNominatim = {
+  if (!globalState.__radarNominatim) {
+    globalState.__radarNominatim = {
       cache: new Map(),
       queue: Promise.resolve(),
       lastRequestAt: 0,
     };
   }
-  return globalState.__rutekitaNominatim;
+  return globalState.__radarNominatim;
 }
 
 /** Runs one request at a time, never closer than the policy interval to the previous one. */

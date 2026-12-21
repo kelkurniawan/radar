@@ -219,7 +219,7 @@ for (const viewport of VIEWPORTS) {
         expect(url.searchParams.get(key), key).toMatch(/^-?\d+(\.\d+)?$/);
       }
       expect(url.searchParams.get("departure")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
-      expect(url.searchParams.get("source")).toBe("rutekita");
+      expect(url.searchParams.get("source")).toBe("radar");
       const fareEstimate = Number(url.searchParams.get("fareEstimate"));
       expect(Number.isFinite(fareEstimate)).toBe(true);
       expect(fareEstimate).toBeGreaterThan(0);
@@ -347,7 +347,7 @@ for (const viewport of VIEWPORTS) {
       expect(url.searchParams.get("pickup")).not.toBe(payload.origin.name);
       expect(url.searchParams.get("dropoff")).toBe(payload.destination.name);
       expect(url.searchParams.get("fareEstimate")).toBe(String(lastLeg.fareIdr));
-      expect(url.searchParams.get("source")).toBe("rutekita");
+      expect(url.searchParams.get("source")).toBe("radar");
 
       // The panel quotes the GoRide leg fare, never the whole combined trip fare.
       const legFareText = rupiah(lastLeg.fareIdr);

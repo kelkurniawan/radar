@@ -68,7 +68,7 @@ export function SignUpForm({ nextParam }: SignUpFormProps) {
         setPending(false);
         return;
       }
-      const destination = safeNextPath(nextParam, "/coride");
+      const destination = safeNextPath(nextParam, "/");
       router.replace(destination);
       router.refresh();
       setPending(false);
@@ -158,8 +158,8 @@ export function SignUpForm({ nextParam }: SignUpFormProps) {
           disabled={pending}
         />
         <p id="signup-home-area-hint" className={hintClass}>
-          Cukup area umum untuk ditampilkan ke pengguna lain. Alamat lengkap tidak pernah ditampilkan
-          sebelum permintaan co-ride diterima.
+          Cukup area umum, misalnya nama kecamatan atau kawasan. Jangan tulis alamat lengkap di
+          sini.
         </p>
       </div>
       {error ? (

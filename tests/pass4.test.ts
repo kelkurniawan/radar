@@ -26,9 +26,9 @@ let workDir: string;
 let dataFile: string;
 
 beforeEach(async () => {
-  workDir = await mkdtemp(path.join(tmpdir(), "rutekita-pass4-"));
+  workDir = await mkdtemp(path.join(tmpdir(), "radar-pass4-"));
   dataFile = path.join(workDir, "store.json");
-  process.env.RUTEKITA_DATA_FILE = dataFile;
+  process.env.RADAR_DATA_FILE = dataFile;
   process.env.AUTH_SECRET = TEST_SECRET;
   delete process.env.WAZE_FEED_URL;
   delete process.env.WAZE_FEED_TOKEN;
@@ -48,7 +48,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
-  delete process.env.RUTEKITA_DATA_FILE;
+  delete process.env.RADAR_DATA_FILE;
   delete process.env.AUTH_SECRET;
   delete process.env.WAZE_FEED_URL;
   delete process.env.WAZE_FEED_TOKEN;

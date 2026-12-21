@@ -1,6 +1,6 @@
-# Contributing to RuteKita
+# Contributing to RADAR
 
-Thanks for wanting to improve public transport integration in Jabodetabek. RuteKita is an open, keyless-by-default project; you can run it locally with no API keys and help on code, data sources, accessibility, copy, design, or documentation.
+Thanks for wanting to improve public transport integration in Jabodetabek. RADAR is an open, keyless-by-default project; you can run it locally with no API keys and help on code, data sources, accessibility, copy, design, or documentation.
 
 ## Ways to help
 
@@ -15,8 +15,8 @@ Thanks for wanting to improve public transport integration in Jabodetabek. RuteK
 Requirements: Node.js 22+ and npm. Google Chrome is only needed for E2E tests.
 
 ```bash
-git clone https://github.com/kelkurniawan/rutekita.git
-cd rutekita
+git clone https://github.com/kelkurniawan/radar.git
+cd radar
 npm install
 npm run dev
 ```
@@ -36,7 +36,7 @@ Run the browser tests for any UI change. If you touched a page, check it at 1440
 
 ## Ground rules
 
-These keep RuteKita honest and safe to publish:
+These keep RADAR honest and safe to publish:
 
 1. **Never scrape unofficial or reverse-engineered endpoints.** Use documented official APIs, public RSS feeds, GTFS snapshots, or official embeds only. Examples that stay excluded: unofficial Waze endpoints, Tije `tj-live`, Instagram/TikTok/X scraping, invented app URL schemes.
 2. **Label estimates as estimates.** Fares, traffic multipliers, walk/feeder times, and transit vehicle positions from timetables are heuristics — never present them as official quotes or live GPS.
@@ -73,7 +73,7 @@ Feeds follow one pattern in `src/lib/server/`:
 Maintainers can invite collaborators with write access:
 
 ```bash
-gh api -X PUT repos/kelkurniawan/rutekita/collaborators/<github-username> -f permission=push
+gh api -X PUT repos/kelkurniawan/radar/collaborators/<github-username> -f permission=push
 ```
 
 By contributing you agree that your contributions are licensed under the [MIT License](LICENSE) and that project data stays attributed to its sources.

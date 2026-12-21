@@ -17,7 +17,7 @@ export interface RoadRoute {
 
 const OSRM_URL = "https://router.project-osrm.org/route/v1/driving/";
 const VALHALLA_URL = "https://valhalla1.openstreetmap.de/route";
-const USER_AGENT = "RuteKita/1.0 (open-source commuter demo; local use)";
+const USER_AGENT = "RADAR/1.0 (open-source commuter demo; local use)";
 const REQUEST_TIMEOUT_MS = 6000;
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const CACHE_MAX = 400;
@@ -30,14 +30,14 @@ interface CacheEntry {
 }
 
 const globalCache = globalThis as typeof globalThis & {
-  __rutekitaRoadCache?: Map<string, CacheEntry>;
+  __radarRoadCache?: Map<string, CacheEntry>;
 };
 
 function cache(): Map<string, CacheEntry> {
-  if (!globalCache.__rutekitaRoadCache) {
-    globalCache.__rutekitaRoadCache = new Map();
+  if (!globalCache.__radarRoadCache) {
+    globalCache.__radarRoadCache = new Map();
   }
-  return globalCache.__rutekitaRoadCache;
+  return globalCache.__radarRoadCache;
 }
 
 const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;

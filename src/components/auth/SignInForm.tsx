@@ -45,7 +45,7 @@ export function SignInForm({ nextParam }: SignInFormProps) {
         setPending(false);
         return;
       }
-      const destination = safeNextPath(nextParam, "/coride");
+      const destination = safeNextPath(nextParam, "/");
       router.replace(destination);
       router.refresh();
       setPending(false);

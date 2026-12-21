@@ -29,7 +29,7 @@ const STRINGS = {
     openMap: "Buka di peta",
     wayToGo: "Cara ke sini",
     wayToGoTitle: "Cara ke sini",
-    wayToGoBody: "Rute dan estimasi waktu dapat dihitung di perencana rute RuteKita.",
+    wayToGoBody: "Rute dan estimasi waktu dapat dihitung di perencana rute RADAR.",
     openRoutePlanner: "Buka di Cari rute",
     nearestTransit: "Transportasi umum terdekat (estimasi)",
     nearestTransitDisclaimer:
@@ -52,7 +52,6 @@ const STRINGS = {
     mapSchematicNote: "Tampilan skematis — peta garis tidak tersedia saat ini.",
     openPlace: "Lihat detail",
     guideNote: "Panduan ini ditulis dan diverifikasi manual. Harga dan jam dapat berubah; cek tautan resmi sebelum berkunjung.",
-    signInRequiredTitle: "Masuk untuk membuka Panduan",
     source: "Sumber",
   },
   en: {
@@ -83,7 +82,7 @@ const STRINGS = {
     openMap: "Open in map",
     wayToGo: "How to get there",
     wayToGoTitle: "How to get there",
-    wayToGoBody: "Get routes and time estimates in the RuteKita route planner.",
+    wayToGoBody: "Get routes and time estimates in the RADAR route planner.",
     openRoutePlanner: "Open in Route planner",
     nearestTransit: "Nearest public transport (estimate)",
     nearestTransitDisclaimer:
@@ -106,7 +105,6 @@ const STRINGS = {
     mapSchematicNote: "Schematic view — map tiles are unavailable right now.",
     openPlace: "View details",
     guideNote: "This guide is written and verified by hand. Prices and hours change; check official links before visiting.",
-    signInRequiredTitle: "Sign in to open the Guide",
     source: "Source",
   },
 } as const;

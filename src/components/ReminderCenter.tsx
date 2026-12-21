@@ -67,9 +67,9 @@ export function ReminderCenter() {
         markNotified(due.map((trip) => trip.id));
         for (const trip of due) {
           showBrowserNotification(
-            "Pengingat jadwal RuteKita",
+            "Pengingat jadwal RADAR",
             `${trip.originName} → ${trip.destinationName} · ${formatDepartureWib(trip.departureAt)}`,
-            `rutekita-trip-${trip.id}`,
+            `radar-trip-${trip.id}`,
           );
           if (trip.source === "server") {
             void fetch(`/api/scheduled/${encodeURIComponent(trip.id)}`, {

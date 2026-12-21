@@ -33,18 +33,18 @@ interface CacheEntry {
 }
 
 const globalTraffic = globalThis as typeof globalThis & {
-  __rutekitaWazeTrafficCache?: Map<string, CacheEntry>;
+  __radarWazeTrafficCache?: Map<string, CacheEntry>;
 };
 
 function cache(): Map<string, CacheEntry> {
-  if (!globalTraffic.__rutekitaWazeTrafficCache) {
-    globalTraffic.__rutekitaWazeTrafficCache = new Map();
+  if (!globalTraffic.__radarWazeTrafficCache) {
+    globalTraffic.__radarWazeTrafficCache = new Map();
   }
-  return globalTraffic.__rutekitaWazeTrafficCache;
+  return globalTraffic.__radarWazeTrafficCache;
 }
 
 export function resetWazeTrafficCacheForTests(): void {
-  globalTraffic.__rutekitaWazeTrafficCache = new Map();
+  globalTraffic.__radarWazeTrafficCache = new Map();
 }
 
 /* -------------------------------------------------------------------------- */

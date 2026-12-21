@@ -3,9 +3,6 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ScheduledTrip } from "@/types/scheduled";
 
-export type StoredPostStatus = "open" | "full";
-export type StoredRequestStatus = "pending" | "accepted" | "declined";
-
 export interface StoredUser {
   id: string;
   name: string;
@@ -13,32 +10,6 @@ export interface StoredUser {
   passwordHash: string;
   homeArea: string;
   createdAt: string;
-}
-
-export interface StoredPost {
-  id: string;
-  authorId: string;
-  originId: string;
-  originArea: string;
-  destinationId: string;
-  destinationArea: string;
-  departureTime: string;
-  seatsAvailable: number;
-  status: StoredPostStatus;
-  exactPickup: string;
-  exactDropoff: string;
-  notes: string;
-  createdAt: string;
-}
-
-export interface StoredRequest {
-  id: string;
-  postId: string;
-  requesterId: string;
-  status: StoredRequestStatus;
-  message: string;
-  createdAt: string;
-  respondedAt: string | null;
 }
 
 export type StoredMonitorReportStatus = "active" | "resolved";
@@ -65,8 +36,6 @@ export type StoredScheduledTrip = ScheduledTrip;
 
 export interface StoreData {
   users: StoredUser[];
-  posts: StoredPost[];
-  requests: StoredRequest[];
   monitorReports: StoredMonitorReport[];
   scheduledTrips: StoredScheduledTrip[];
 }
@@ -81,9 +50,9 @@ export class StoreCorruptError extends Error {
 
 /** Resolved lazily on every call so tests and local runs can point at a temp file. */
 export function getDataFilePath(): string {
-  const override = process.env.RUTEKITA_DATA_FILE?.trim();
+  const override = (process.env.RADAR_DATA_FILE ?? process.env.RUTEKITA_DATA_FILE)?.trim();
   if (override) return path.resolve(override);
-  return path.join(process.cwd(), ".data", "rutekita-store.json");
+  return path.join(process.cwd(), ".data", "radar-store.json");
 }
 
 export function getDataDir(): string {
@@ -91,7 +60,7 @@ export function getDataDir(): string {
 }
 
 function emptyStore(): StoreData {
-  return { users: [], posts: [], requests: [], monitorReports: [], scheduledTrips: [] };
+  return { users: [], monitorReports: [], scheduledTrips: [] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -119,31 +88,12 @@ function parseStore(raw: string): StoreData {
   if (
     !isRecord(parsed) ||
     !Array.isArray(parsed.users) ||
-    !Array.isArray(parsed.posts) ||
-    !Array.isArray(parsed.requests) ||
     (parsed.monitorReports !== undefined && !Array.isArray(parsed.monitorReports)) ||
     (parsed.scheduledTrips !== undefined && !Array.isArray(parsed.scheduledTrips))
   ) {
     throw new StoreCorruptError("Store file has an unexpected shape.");
   }
   assertRecords(parsed.users, "user", ["id", "name", "email", "passwordHash", "homeArea", "createdAt"]);
-  assertRecords(parsed.posts, "post", [
-    "id",
-    "authorId",
-    "originId",
-    "destinationId",
-    "departureTime",
-    "status",
-    "exactPickup",
-    "exactDropoff",
-  ]);
-  assertRecords(parsed.requests, "request", [
-    "id",
-    "postId",
-    "requesterId",
-    "status",
-    "createdAt",
-  ]);
   const rawMonitorReports = parsed.monitorReports === undefined ? [] : parsed.monitorReports;
   if (!Array.isArray(rawMonitorReports)) {
     throw new StoreCorruptError("Store file has an invalid monitor report collection.");
@@ -162,19 +112,6 @@ function parseStore(raw: string): StoreData {
     "createdAt",
     "expiresAt",
   ]);
-  for (const post of parsed.posts as Array<Record<string, unknown>>) {
-    if (typeof post.seatsAvailable !== "number" || !Number.isInteger(post.seatsAvailable)) {
-      throw new StoreCorruptError("Store file has an invalid post record.");
-    }
-    if (typeof post.originArea !== "string") post.originArea = String(post.originId);
-    if (typeof post.destinationArea !== "string") post.destinationArea = String(post.destinationId);
-    if (typeof post.notes !== "string") post.notes = "";
-    if (typeof post.createdAt !== "string") post.createdAt = new Date(0).toISOString();
-  }
-  for (const request of parsed.requests as Array<Record<string, unknown>>) {
-    if (typeof request.message !== "string") request.message = "";
-    if (typeof request.respondedAt !== "string") request.respondedAt = null;
-  }
   for (const report of rawMonitorReports as Array<Record<string, unknown>>) {
     if (
       typeof report.lat !== "number" ||
@@ -230,10 +167,9 @@ function parseStore(raw: string): StoreData {
     if (typeof trip.destinationId !== "string") trip.destinationId = null;
     if (typeof trip.notifiedAt !== "string") trip.notifiedAt = null;
   }
+  // Unknown top-level keys from older store files (for example removed feature collections) are ignored.
   return {
     users: parsed.users as StoredUser[],
-    posts: parsed.posts as StoredPost[],
-    requests: parsed.requests as StoredRequest[],
     monitorReports: rawMonitorReports as StoredMonitorReport[],
     scheduledTrips: rawScheduledTrips as StoredScheduledTrip[],
   };
@@ -272,14 +208,14 @@ interface StoreQueueState {
 
 // A single in-process queue on globalThis survives dev HMR so concurrent mutations never interleave.
 const globalStore = globalThis as typeof globalThis & {
-  __rutekitaStoreQueue?: StoreQueueState;
+  __radarStoreQueue?: StoreQueueState;
 };
 
 function getQueue(): StoreQueueState {
-  if (!globalStore.__rutekitaStoreQueue) {
-    globalStore.__rutekitaStoreQueue = { tail: Promise.resolve() };
+  if (!globalStore.__radarStoreQueue) {
+    globalStore.__radarStoreQueue = { tail: Promise.resolve() };
   }
-  return globalStore.__rutekitaStoreQueue;
+  return globalStore.__radarStoreQueue;
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   DEFAULT_SOFT_LAYERS,
   TRANSIT_LINES,
   getTrafficStates,
+  getVehicleSnapshotById,
   getVehicleSnapshots,
   parseWazeTrafficResponse,
   trafficLegendRows,
@@ -172,6 +173,9 @@ export function MonitorMapLibre({
   const tomtomActiveRef = useRef(tomtomActive);
   const clockRef = useRef(clockMs ?? Date.now());
   const trafficSigRef = useRef("");
+  const itemsRef = useRef<MarkerItem[]>([]);
+  const flownIncidentRef = useRef<string | null>(null);
+  const flownVehicleRef = useRef<string | null>(null);
   const [status, setStatus] = useState<MapStatus>("loading");
   const [is3d, setIs3d] = useState(false);
   const [nowForTraffic, setNowForTraffic] = useState(() => clockMs ?? Date.now());
@@ -285,6 +289,10 @@ export function MonitorMapLibre({
     return [...fromReports, ...fromAlerts];
   }, [reports, autoAlerts]);
 
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
   // Create the MapLibre map once on mount; the runtime is dynamically imported
   // so server rendering never touches WebGL/browser globals.
   useEffect(() => {
@@ -322,11 +330,12 @@ export function MonitorMapLibre({
         maplibreRef.current = maplibregl;
         // Bundlers cannot infer MapLibre's co-located worker URL; point it at the public copy.
         maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
+        const compactView = container.clientWidth <= 640;
         const created = new maplibregl.Map({
           container,
           style: SOFT_MAP_STYLE_URL,
-          center: DEFAULT_CENTER,
-          zoom: DEFAULT_ZOOM,
+          center: compactView ? [106.827, -6.21] : DEFAULT_CENTER,
+          zoom: compactView ? 11.3 : DEFAULT_ZOOM,
           pitch: 0,
           bearing: 0,
           minZoom: 8,
@@ -336,8 +345,8 @@ export function MonitorMapLibre({
         });
         map = created;
         mapRef.current = created;
-        created.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
-        created.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
+        created.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+        created.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
         created.on("load", () => {
           if (cancelled) return;
           styleLoaded = true;
@@ -643,6 +652,56 @@ export function MonitorMapLibre({
     return () => window.removeEventListener("keydown", handler);
   }, [onSelectVehicle]);
 
+  // Center the map on the selected incident when it changes (marker tap or card tap).
+  useEffect(() => {
+    if (status !== "ready") return undefined;
+    if (!selectedId) {
+      flownIncidentRef.current = null;
+      return undefined;
+    }
+    if (flownIncidentRef.current === selectedId) return undefined;
+    flownIncidentRef.current = selectedId;
+    const target = itemsRef.current.find((item) => item.id === selectedId);
+    const map = mapRef.current;
+    if (!target || !map) return undefined;
+    try {
+      map.easeTo({
+        center: [target.lng, target.lat],
+        zoom: Math.max(map.getZoom(), 11.5),
+        duration: prefersReducedMotion() ? 0 : 650,
+        essential: true,
+      });
+    } catch {
+      // map may still be settling after load
+    }
+    return undefined;
+  }, [selectedId, status]);
+
+  // Center the map on the selected vehicle (rail card tap or marker tap).
+  useEffect(() => {
+    if (status !== "ready") return undefined;
+    if (!selectedVehicleId) {
+      flownVehicleRef.current = null;
+      return undefined;
+    }
+    if (flownVehicleRef.current === selectedVehicleId) return undefined;
+    flownVehicleRef.current = selectedVehicleId;
+    const snapshot = getVehicleSnapshotById(selectedVehicleId, Date.now());
+    const map = mapRef.current;
+    if (!snapshot || !map) return undefined;
+    try {
+      map.easeTo({
+        center: [snapshot.lng, snapshot.lat],
+        zoom: Math.max(map.getZoom(), 12),
+        duration: prefersReducedMotion() ? 0 : 650,
+        essential: true,
+      });
+    } catch {
+      // map may still be settling after load
+    }
+    return undefined;
+  }, [selectedVehicleId, status]);
+
   const toggle3d = () => {
     const next = !is3d;
     setIs3d(next);
@@ -679,10 +738,6 @@ export function MonitorMapLibre({
       className="absolute inset-0 overflow-hidden bg-[#F4EFE4] font-sans text-[#12211B]"
     >
       <div ref={containerRef} className="h-full w-full" />
-      <span className="pointer-events-none absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]">
-        <span className="size-1.5 rounded-full bg-coral" aria-hidden="true" />
-        RuteKita Soft · {is3d ? "3D" : "2D"}
-      </span>
 
       <button
         type="button"
@@ -691,11 +746,11 @@ export function MonitorMapLibre({
         aria-label={is3d ? "Matikan tampilan 3D" : "Aktifkan tampilan 3D"}
         disabled={status !== "ready"}
         onClick={toggle3d}
-        className="absolute left-3 top-11 z-20 inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.96] px-3 text-[11px] font-bold text-[#12211B] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)] transition-colors duration-150 hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
+        className="absolute right-[calc(var(--rk-panel-space)+12px)] top-[calc(var(--rk-map-top)+8px)] z-20 inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[12px] font-bold text-ink shadow-soft transition-colors duration-150 hover:bg-sand disabled:cursor-not-allowed disabled:opacity-70"
       >
         <span
           aria-hidden="true"
-          className={`size-1.5 rounded-full ${is3d ? "bg-[#F26B3A]" : "bg-[#9AA69F]"}`}
+          className={`size-1.5 rounded-full ${is3d ? "bg-coral" : "bg-[#9AA69F]"}`}
         />
         {is3d ? "Tampilan 3D aktif" : "Tampilan 2D"}
       </button>
@@ -714,7 +769,7 @@ export function MonitorMapLibre({
 
       <div
         data-testid="monitor-traffic-legend"
-        className="pointer-events-none absolute left-3 top-[5.25rem] z-20 flex w-max max-w-[min(232px,calc(100%_-_1.5rem))] flex-col gap-1 rounded-[14px] border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1.5 text-[10px] font-semibold leading-[1.25] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]"
+        className="pointer-events-none absolute left-3 top-[calc(var(--rk-map-top)+8px)] z-20 flex w-max max-w-[min(220px,calc(100%_-_172px))] flex-col gap-1 rounded-[14px] border border-line bg-card px-2.5 py-1.5 text-[10px] font-semibold leading-[1.25] text-ink/75 shadow-soft"
       >
         {legendRows.map((row) => (
           <p

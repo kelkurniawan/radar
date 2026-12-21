@@ -194,7 +194,7 @@ describe("Pass 9 — honest traffic source labels", () => {
     }
   });
 
-  it("always labels the corridor layer as a RuteKita estimate and never as live", () => {
+  it("always labels the corridor layer as a RADAR estimate and never as live", () => {
     for (const input of [
       { response: null, failed: false },
       { response: null, failed: true },
@@ -208,7 +208,7 @@ describe("Pass 9 — honest traffic source labels", () => {
       const [waze, estimate] = rows;
       expect(estimate.key).toBe("estimate");
       expect(estimate.label).toBe(ESTIMATE_SOURCE_LABEL);
-      expect(estimate.label).toBe("Estimasi kemacetan RuteKita · bukan sensor");
+      expect(estimate.label).toBe("Estimasi kemacetan RADAR · bukan sensor");
       expect(estimate.live).toBe(false);
       expect(estimate.colors).toEqual([TRAFFIC_COLORS.low, TRAFFIC_COLORS.medium, TRAFFIC_COLORS.high]);
       expect(waze.key).toBe("waze");

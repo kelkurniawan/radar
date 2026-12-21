@@ -17,7 +17,7 @@ const PETABENCANA_FETCH_TIMEOUT_MS = 8_000;
 const PETABENCANA_MAX_RESPONSE_CHARS = 2_000_000;
 const MAX_PETABENCANA_ALERTS = 60;
 const MAX_NARRATIVE_CHARS = 260;
-const USER_AGENT = "RuteKita/1.0 (Jabodetabek commuter live monitor)";
+const USER_AGENT = "RADAR/1.0 (Jabodetabek commuter live monitor)";
 
 /** Generous Jabodetabek bounding box, identical to the Waze feed filter. */
 const JABODETABEK_BBOX = { north: -5.9, south: -7.0, east: 107.55, west: 106.25 } as const;
@@ -52,11 +52,11 @@ interface CacheEntry {
 }
 
 const globalPetabencana = globalThis as typeof globalThis & {
-  __rutekitaPetabencanaCache?: CacheEntry;
+  __radarPetabencanaCache?: CacheEntry;
 };
 
 export function resetPetabencanaCacheForTests(): void {
-  globalPetabencana.__rutekitaPetabencanaCache = undefined;
+  globalPetabencana.__radarPetabencanaCache = undefined;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -244,7 +244,7 @@ export async function getPetabencanaFeed(
 ): Promise<PetabencanaFeedResult> {
   const now = options.now ?? new Date();
   const nowMs = now.getTime();
-  const cached = globalPetabencana.__rutekitaPetabencanaCache;
+  const cached = globalPetabencana.__radarPetabencanaCache;
 
   if (cached && nowMs >= cached.fetchedAtMs) {
     const ttl = cached.ok ? PETABENCANA_CACHE_TTL_MS : PETABENCANA_ERROR_TTL_MS;
@@ -272,7 +272,7 @@ export async function getPetabencanaFeed(
       lastFetchedAt: now.toISOString(),
       message: `PetaBencana aktif — ${alerts.length} laporan warga di Jabodetabek (6 jam terakhir).`,
     };
-    globalPetabencana.__rutekitaPetabencanaCache = entry;
+    globalPetabencana.__radarPetabencanaCache = entry;
     return { alerts, status: statusFromEntry(entry) };
   } catch {
     const previous = cached?.alerts ?? [];
@@ -287,7 +287,7 @@ export async function getPetabencanaFeed(
         ? "Gagal memperbarui laporan PetaBencana; menampilkan data terakhir yang tersedia."
         : "Laporan warga PetaBencana gagal dimuat. Coba lagi nanti.",
     };
-    globalPetabencana.__rutekitaPetabencanaCache = entry;
+    globalPetabencana.__radarPetabencanaCache = entry;
     return { alerts: previous, status: statusFromEntry(entry) };
   }
 }

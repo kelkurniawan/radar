@@ -1,12 +1,12 @@
 # Guidebook for Visitors & Newcomers — Requirements Plan
 
-Status: **Phases A–C shipped in Pass 12 (sign-in-gated guidebook); Phase D open** · Owner: RuteKita maintainers · Created 2026-12-16
+Status: **Phases A–C shipped in Pass 12; public read-only in Pass 13; Phase D open** · Owner: RADAR maintainers · Created 2026-12-16
 
-> **Implementation note (2026-12-21):** the guidebook is live behind the same accounts as co-ride (`/guidebook`, `/guidebook/[slug]`, `/guidebook/panduan` redirect signed-out visitors to `/signin?next=…`). The seed dataset contains 50 places across all six regions (26 sightseeing, 13 food, 11 accommodation) and 10 visitor-basics articles, all bilingual ID/EN. Phases A–C are implemented with schema validation, search/filter/map browsing, detail pages with nearest GTFS transit, `/routes?to=<slug>` destination prefill, and `rutekita.guide.lang` cookie persistence. Phase D items and the open content questions in §13 remain to confirm.
+> **Implementation note (2026-12-21, updated Pass 13):** the guidebook is public and read-only (`/guidebook`, `/guidebook/[slug]`, `/guidebook/panduan`) and needs no account; signed-out visitors are never redirected. The seed dataset contains 50 places across all six regions (26 sightseeing, 13 food, 11 accommodation) and 10 visitor-basics articles, all bilingual ID/EN. Phases A–C are implemented with schema validation, search/filter/map browsing, detail pages with nearest GTFS transit, `/routes?to=<slug>` destination prefill, and `radar.guide.lang` cookie persistence. Phase D items and the open content questions in §13 remain to confirm.
 
 ## 1. Purpose
 
-RuteKita today helps commuters move around Jabodetabek. This plan extends it into a **guidebook for tourists and newcomers**: what to see, where to eat, where to stay, and — because it lives inside RuteKita — **how to get there** using public transport or ride-hailing, with realistic time and cost estimates and live disruption awareness.
+RADAR today helps commuters move around Jabodetabek. This plan extends it into a **guidebook for tourists and newcomers**: what to see, where to eat, where to stay, and — because it lives inside RADAR — **how to get there** using public transport or ride-hailing, with realistic time and cost estimates and live disruption awareness.
 
 The differentiator is not another review site. It is a guide that answers *"what is worth my time here, and how do I actually reach it without a car?"* in one place, bilingually, with honest, attributed data.
 
@@ -57,7 +57,7 @@ The differentiator is not another review site. It is a guide that answers *"what
 | Screen | Path | Content |
 | --- | --- | --- |
 | Guide home / browse | `/guidebook` | Hero with language switch, search field, category filter (Sightseeing, Food, Accommodation, Practical), area filter (Jakarta, Bogor, Depok, Tangerang, Bekasi, Kepulauan Seribu), result count, place cards, and a map/list toggle |
-| Guide map | part of `/guidebook` | MapLibre RuteKita Soft map with category-coloured markers, schematic fallback; tapping a marker selects a card in sync with the list |
+| Guide map | part of `/guidebook` | MapLibre RADAR Soft map with category-coloured markers, schematic fallback; tapping a marker selects a card in sync with the list |
 | Place detail | `/guidebook/[slug]` | Title (EN/ID), area breadcrumb, overview, "why go" bullets, tips, practical row (hours, price band, accessibility, last verified), "Cara ke sini" transport block, map, nearby places, official link |
 | Visitor basics | `/guidebook/panduan` (or `/guidebook/basics`) | Short bilingual articles: getting from airports/stations, public transport 101, payments (e-money/QRIS), apps to install, etiquette, safety, weather/rainy season, health/emergency numbers, connectivity/SIM, language phrases, halal food, tipping, peak-hour warnings |
 | Transport handoff | `/routes` with prefilled destination | "Cara ke sini" opens the route planner with the guide place as destination; origin can be picked or geolocated later |
@@ -72,7 +72,7 @@ The differentiator is not another review site. It is a guide that answers *"what
 ### 5.4 Language toggle
 
 - Language scope: guidebook pages + guide content only; existing commuter screens stay Indonesian.
-- Mechanism: `lang` query handling plus a cookie (`rutekita.guide.lang`, `id` | `en`, 1 year) so the preference survives navigation; server components read the cookie and render the matching field. Default `id`, with `en` available in one tap.
+- Mechanism: `lang` query handling plus a cookie (`radar.guide.lang`, `id` | `en`, 1 year) so the preference survives navigation; server components read the cookie and render the matching field. Default `id`, with `en` available in one tap.
 - All dataset entries carry `name`, `summary`, `description`, `tips`, and article bodies in both languages; validation rejects missing translations.
 
 ### 5.5 States, responsive, accessibility
@@ -128,7 +128,7 @@ Rules:
 - Both languages required for `name`, `summary`, `description`, `tips`, and transport notes.
 - Original writing only. No copied review/description text; factual details (hours, prices, official links) cite a source and `lastVerified`.
 - Images: own/licensed photos with credit and license, or Wikimedia Commons images with attribution and license, or no image (designed soft icon placeholder). Never hotlink maps or scrape photos from review sites.
-- Price bands are bands, not exact ticket prices, unless an official source is linked. No invented ratings; an optional editorial badge (e.g. "RuteKita pick") may be used in Phase D if desired.
+- Price bands are bands, not exact ticket prices, unless an official source is linked. No invented ratings; an optional editorial badge (e.g. "RADAR pick") may be used in Phase D if desired.
 
 Transport access derivation:
 
@@ -186,7 +186,7 @@ Each phase ends with typecheck, unit tests, production build, E2E (Playwright, C
 ### Phase D — Community & personalization (planned; needs the database adapter)
 
 - Saved places / simple itinerary list (guest `localStorage` first, then server for signed-in users after the DB adapter ships).
-- Contributor workflow: issue template for new/updated places, `lastVerified` staleness report (highlight entries older than 12 months), optional "RuteKita pick" editorial badge.
+- Contributor workflow: issue template for new/updated places, `lastVerified` staleness report (highlight entries older than 12 months), optional "RADAR pick" editorial badge.
 - Optional: "Places near this station/route" suggestions inside `/routes`.
 
 ## 10. Functional requirements (traceable)
@@ -235,6 +235,6 @@ Each phase ends with typecheck, unit tests, production build, E2E (Playwright, C
 
 1. **Dataset license** for written guide content (proposal: CC BY-SA 4.0 for content, MIT stays for code).
 2. **Photos**: invest in licensed/Wikimedia photos for the seed set, or ship with designed soft illustrations/placeholders first?
-3. **Editorial picks**: include an editorial "RuteKita pick" badge/label from the start, or keep the guide purely descriptive initially?
+3. **Editorial picks**: include an editorial "RADAR pick" badge/label from the start, or keep the guide purely descriptive initially?
 4. **Guide UI naming**: tab label `Panduan` (Indonesian) with English toggle `Guide`; confirm preferred label.
-5. **Phase order**: guidebook phases B–C before the database adapter, or database adapter first (needed for co-ride/accounts on Vercel and for Phase D saved places)?
+5. **Phase order**: guidebook phases B–C before the database adapter, or database adapter first (needed for accounts/reports/server-synced trips on Vercel and for Phase D saved places)?

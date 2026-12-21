@@ -44,6 +44,11 @@
     padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
   }
 
+  /* The landing page is separate from the map app and has no bottom tab bar. */
+  body:has(.rk-landing) {
+    padding-bottom: 0;
+  }
+
   .rk-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
@@ -275,8 +280,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 9999px;
@@ -346,8 +351,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 9999px;
@@ -412,4 +417,71 @@
   border-radius: 12px !important;
   overflow: hidden;
   box-shadow: 0 10px 24px -18px rgba(18, 33, 27, 0.55) !important;
+}
+
+/* Home map shell: the map fills the viewport above the fixed bottom navigation. */
+.rk-map-home {
+  --rk-nav-h: calc(58px + env(safe-area-inset-bottom, 0px));
+  --rk-map-top: 146px;
+  --rk-map-bottom-inset: 90px;
+  --rk-sheet-peek: 90px;
+  --rk-panel-w: 400px;
+  --rk-panel-space: 0px;
+  height: calc(100dvh - var(--rk-nav-h));
+  min-height: 300px;
+}
+
+@media (min-width: 1024px) {
+  .rk-map-home {
+    --rk-map-top: 72px;
+    --rk-map-bottom-inset: 0px;
+    --rk-sheet-peek: 0px;
+    --rk-panel-space: 424px;
+  }
+}
+
+/* Keep MapLibre's own zoom, compass, and attribution controls clear of the sheet and side panel. */
+.rk-map-panel .maplibregl-ctrl-bottom-right {
+  right: calc(var(--rk-panel-space) + 10px);
+  bottom: calc(var(--rk-map-bottom-inset) + 10px);
+}
+
+.rk-map-panel .maplibregl-ctrl-bottom-left {
+  left: 10px;
+  bottom: calc(var(--rk-map-bottom-inset) + 60px);
+}
+
+/* Keep the expanded compact attribution from running under the zoom controls on phones. */
+@media (max-width: 1023px) {
+  .rk-map-panel .maplibregl-ctrl-bottom-left {
+    max-width: calc(100% - 84px);
+  }
+}
+
+@media (max-width: 640px) {
+  .rk-soft-incident .rk-soft-badge {
+    --rk-soft-size: 28px;
+  }
+
+  .rk-soft-vehicle .rk-soft-badge {
+    --rk-soft-size: 24px;
+  }
+}
+
+/* 44px hit areas for the map's zoom and compass buttons. */
+.rk-map-panel .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+/* The shared account links keep their compact look but meet 44px hit areas inside the map header. */
+.rk-map-home header [data-testid="nav-signin"],
+.rk-map-home header [data-testid="nav-signup"],
+.rk-map-home header [data-testid="signout-button"] {
+  min-height: 44px;
+}
+
+.rk-map-home header [data-testid="signout-button"] {
+  min-width: 44px;
+  justify-content: center;
 }

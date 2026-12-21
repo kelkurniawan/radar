@@ -169,7 +169,7 @@ export function WazeTrafficLegend() {
       </div>
       <p className="text-[9.5px] font-medium leading-[1.3] text-muted">
         {JAM_LEVEL_LABELS[0]} → {JAM_LEVEL_LABELS[4]} · warna dari feed Waze for Cities, bukan
-        estimasi RuteKita
+        estimasi RADAR
       </p>
     </div>
   );

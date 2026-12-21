@@ -20,9 +20,9 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RuteKita — Peta Live & Rencana Rute Jabodetabek",
+  title: "RADAR: Peta Live dan Rute Jabodetabek",
   description:
-    "Peta live Jabodetabek dengan laporan jalan, kondisi lalu lintas, rute KRL/MRT/LRT/TransJakarta, progres kendaraan, serta 5–15 opsi rute dan akomodasi dengan estimasi tarif.",
+    "Peta live Jabodetabek dengan laporan jalan warga, peringatan otomatis, estimasi armada dari jadwal GTFS, kondisi lalu lintas, 5-15 opsi rute dengan estimasi tarif, dan panduan 50 tempat wisata.",
 };
 
 export default async function RootLayout({

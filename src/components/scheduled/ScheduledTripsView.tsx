@@ -273,7 +273,7 @@ export function ScheduledTripsView() {
           Jadwal perjalanan
         </h1>
         <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-          Jadwalkan rute pilihanmu, lalu RuteKita menampilkan pengingat sebelum waktu keberangkatan.
+          Jadwalkan rute pilihanmu, lalu RADAR menampilkan pengingat sebelum waktu keberangkatan.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <BrowserNotificationButton />

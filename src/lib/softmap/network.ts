@@ -4,7 +4,7 @@ import type { WazeJam, WazeTrafficResponse, WazeTrafficStatus } from "@/types/tr
 import scheduleSnapshot from "@/lib/transit/schedule-snapshot.json";
 
 /**
- * Soft, mobile-friendly public-transport monitor network for RuteKita.
+ * Soft, mobile-friendly public-transport monitor network for RADAR.
  *
  * Public-transport vehicle positions are estimated from real GTFS Schedule
  * timetables (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko,
@@ -334,7 +334,7 @@ export const WAZE_STALE_LABEL = "Kemacetan Waze · data terakhir, gagal memperba
 export const WAZE_CHECKING_LABEL = "Kemacetan Waze · memeriksa feed";
 export const WAZE_NOT_ACTIVE_LABEL = "Kemacetan Waze belum aktif";
 export const WAZE_ERROR_LABEL = "Kemacetan Waze gagal dimuat";
-export const ESTIMATE_SOURCE_LABEL = "Estimasi kemacetan RuteKita · bukan sensor";
+export const ESTIMATE_SOURCE_LABEL = "Estimasi kemacetan RADAR · bukan sensor";
 /** TomTom relative0 flow palette, green (free flow) to red (closed/congested). */
 export const TOMTOM_FLOW_COLORS = ["#2EAB30", "#F1BF40", "#F18237", "#E70704", "#C1272D"] as const;
 export const TOMTOM_SOURCE_LABEL = "Arus lalu lintas TomTom · live";

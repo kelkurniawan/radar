@@ -399,14 +399,14 @@ export function MonitorSchematicMap({
         })}
       </div>
 
-      <span className="pointer-events-none absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]">
+      <span className="pointer-events-none absolute left-3 top-[calc(var(--rk-map-top)+8px)] z-20 inline-flex items-center gap-1.5 rounded-full border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]">
         <span className="size-1.5 rounded-full bg-coral" aria-hidden="true" />
         {networkLabel}
       </span>
 
       <span
         data-testid="monitor-legend-estimate"
-        className="pointer-events-none absolute left-3 top-11 z-20 inline-flex max-w-[calc(100%_-_1.5rem)] items-center gap-1.5 rounded-[14px] border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1 text-[10px] font-semibold leading-[1.25] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]"
+        className="pointer-events-none absolute left-3 top-[calc(var(--rk-map-top)+40px)] z-20 inline-flex max-w-[calc(100%_-_var(--rk-panel-space)_-_1.5rem)] items-center gap-1.5 rounded-[14px] border border-[#E4DDD1]/80 bg-[#FFFDF9]/[0.94] px-2.5 py-1 text-[10px] font-semibold leading-[1.25] text-[#3F544C] shadow-[0_10px_24px_-18px_rgba(18,33,27,0.55)]"
       >
         <span className="flex shrink-0 items-center gap-[1px]" aria-hidden="true">
           {[TRAFFIC_COLORS.low, TRAFFIC_COLORS.medium, TRAFFIC_COLORS.high].map((color) => (

@@ -28,14 +28,14 @@ function loadXWidgets(): Promise<boolean> {
 
   widgetsPromise = new Promise<boolean>((resolve) => {
     const settle = (ok: boolean) => resolve(ok && Boolean((window as XWindow).twttr?.widgets?.load));
-    const existing = document.getElementById("rutekita-x-widgets") as HTMLScriptElement | null;
+    const existing = document.getElementById("radar-x-widgets") as HTMLScriptElement | null;
     if (existing) {
       existing.addEventListener("load", () => settle(true), { once: true });
       existing.addEventListener("error", () => settle(false), { once: true });
       return;
     }
     const script = document.createElement("script");
-    script.id = "rutekita-x-widgets";
+    script.id = "radar-x-widgets";
     script.src = X_WIDGETS_SRC;
     script.async = true;
     script.charset = "utf-8";
@@ -135,14 +135,14 @@ export function SocialFeedPanel({ accounts }: SocialFeedPanelProps) {
     <section
       data-testid="monitor-social-panel"
       aria-labelledby="monitor-social-heading"
-      className="order-3 rounded-[24px] border border-line bg-card p-4 shadow-soft sm:p-5"
+      className="min-w-0"
     >
       <h2 id="monitor-social-heading" className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">
         Sosial resmi (X)
       </h2>
       <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
         Postingan terbaru akun resmi lalu lintas &amp; transportasi. Feed dimuat langsung dari X
-        setelah kamu menekan tombol — RuteKita tidak menyalin atau menyimpan postingan.
+        setelah kamu menekan tombol. RADAR tidak menyalin atau menyimpan postingan.
       </p>
 
       {valid.length === 0 ? (
@@ -161,7 +161,7 @@ export function SocialFeedPanel({ accounts }: SocialFeedPanelProps) {
                   data-testid={`social-account-${account.handle}`}
                   aria-pressed={active}
                   onClick={() => chooseAccount(account.handle)}
-                  className={`inline-flex h-9 items-center rounded-full border px-3 text-[11.5px] font-bold transition-colors duration-150 ${
+                  className={`inline-flex h-11 items-center rounded-full border px-3.5 text-[12px] font-bold transition-colors duration-150 ${
                     active
                       ? "border-forest bg-forest text-paper"
                       : "border-line bg-sand text-ink/80 hover:border-moss/40 hover:bg-mint/60 hover:text-ink"
@@ -179,7 +179,7 @@ export function SocialFeedPanel({ accounts }: SocialFeedPanelProps) {
               data-testid="social-load"
               onClick={startLoad}
               disabled={!selected || state === "loading" || embedReady}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-forest px-4 text-[12px] font-bold text-paper transition-colors duration-150 hover:bg-forest/90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-forest px-4 text-[12px] font-bold text-paper transition-colors duration-150 hover:bg-forest/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {state === "loading" ? (
                 <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function SocialFeedPanel({ accounts }: SocialFeedPanelProps) {
               href={`https://x.com/${selected}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[12px] font-bold text-forest transition-colors duration-150 hover:bg-mint/60"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[12px] font-bold text-forest transition-colors duration-150 hover:bg-mint/60"
             >
               Buka @{selected} di X
               <ExternalLink className="size-3.5" strokeWidth={2.3} aria-hidden="true" />

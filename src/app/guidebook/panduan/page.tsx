@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
@@ -23,11 +22,10 @@ import { GuideLangToggle } from "@/components/guidebook/GuideLangToggle";
 import { getAllBasics } from "@/lib/guidebook/data";
 import { getGuideLangFromCookies } from "@/lib/guidebook/lang";
 import { guideStrings } from "@/lib/guidebook/ui";
-import { getCurrentUserFromCookies } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Panduan praktis — RuteKita",
+  title: "Panduan praktis — RADAR",
   description:
     "Transportasi, pembayaran, etiket, dan informasi penting lain untuk wisatawan dan pendatang baru di Jabodetabek.",
 };
@@ -45,9 +43,6 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 export default async function GuideBasicsPage() {
-  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
-  if (!user) redirect(`/signin?next=${encodeURIComponent("/guidebook/panduan")}`);
-
   const lang = await getGuideLangFromCookies();
   const t = guideStrings(lang);
   const articles = getAllBasics();

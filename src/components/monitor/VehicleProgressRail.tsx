@@ -34,14 +34,14 @@ export function VehicleProgressRail({
     <section
       data-testid="soft-vehicle-rail"
       aria-label="Kendaraan umum aktif menurut jadwal"
-      className="rounded-[20px] border border-line bg-card/90 px-3 py-3 shadow-soft"
+      className="min-w-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-extrabold tracking-[-0.01em] text-ink">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">
             Kendaraan berjalan
           </h2>
-          <span className="rounded-full bg-mint/80 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-forest">
+          <span className="shrink-0 rounded-full bg-mint/80 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-forest">
             Jadwal GTFS
           </span>
         </div>
@@ -54,7 +54,10 @@ export function VehicleProgressRail({
       </div>
 
       {vehicles.length === 0 ? (
-        <p data-testid="soft-vehicle-rail-empty" className="mt-2 text-[12px] font-medium text-muted">
+        <p
+          data-testid="soft-vehicle-rail-empty"
+          className="mt-3 rounded-[16px] border border-dashed border-line bg-sand/50 px-4 py-6 text-center text-[12.5px] font-medium text-muted"
+        >
           Tidak ada armada umum aktif pada jam ini untuk lapisan yang dipilih.
         </p>
       ) : (
@@ -77,7 +80,7 @@ export function VehicleProgressRail({
                   boxShadow: selected ? `0 0 0 2px ${vehicle.color}33` : undefined,
                 }}
                 className={[
-                  "w-[178px] shrink-0 snap-start rounded-[16px] border bg-sand/60 p-2.5 text-left transition-colors duration-150 sm:w-[196px]",
+                  "w-[172px] shrink-0 snap-start rounded-[14px] border bg-sand/60 p-2.5 text-left transition-colors duration-150 sm:w-[188px]",
                   selected ? "bg-card" : "border-line/80 hover:bg-card",
                 ].join(" ")}
               >

@@ -1,7 +1,7 @@
 "use client";
 
-import { Component, useMemo, type ErrorInfo, type ReactNode } from "react";
-import { ExternalLink, Map as MapIcon, X } from "lucide-react";
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
+import { ChevronDown, ExternalLink, Layers, X } from "lucide-react";
 import type { MonitorAutoAlert, MonitorReport } from "@/types/monitor";
 import {
   DEFAULT_SOFT_LAYERS,
@@ -40,7 +40,7 @@ export interface MonitorMapPanelProps {
   reports: MonitorReport[];
   autoAlerts: MonitorAutoAlert[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
   nowMs: number;
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
@@ -49,6 +49,7 @@ export interface MonitorMapPanelProps {
   tomtomActive?: boolean;
 }
 
+/** Full-bleed live map surface with floating layer, camera, and external map controls. */
 export function MonitorMapPanel({
   reports,
   autoAlerts,
@@ -62,6 +63,28 @@ export function MonitorMapPanel({
   tomtomActive = false,
 }: MonitorMapPanelProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
+  const [layersOpen, setLayersOpen] = useState(false);
+  const layerControlRef = useRef<HTMLDivElement>(null);
+  const layerToggleRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!layersOpen) return undefined;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!layerControlRef.current?.contains(event.target as Node)) setLayersOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setLayersOpen(false);
+        layerToggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [layersOpen]);
 
   const selected = useMemo(() => {
     if (!selectedId) return null;
@@ -74,7 +97,7 @@ export function MonitorMapPanel({
         typeLabel: TYPE_LABELS[report.type],
         severityLabel: SEVERITY_LABELS[report.severity],
         title: report.locationName,
-        detail: report.landmark ? `${report.landmark} — ${report.description}` : report.description,
+        detail: report.landmark ? `${report.landmark} · ${report.description}` : report.description,
         meta: `${SOURCE_LABELS.manual} · ${report.reporterName} · ${formatRelativeTime(report.createdAt, nowMs)}`,
         lat: report.lat,
         lng: report.lng,
@@ -107,66 +130,13 @@ export function MonitorMapPanel({
     <section
       data-testid="monitor-map-panel"
       aria-label="Peta live monitor Jabodetabek"
-      className="flex h-full min-h-[320px] flex-col overflow-hidden rounded-[24px] border border-line bg-card shadow-panel"
+      className="rk-map-panel relative h-full min-h-0 w-full overflow-hidden bg-[#F4EFE4]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/80 bg-card px-2.5 py-2">
-        <h2
-          id="monitor-map-heading"
-          className="inline-flex h-9 items-center gap-1.5 px-2 text-[12.5px] font-bold text-ink"
-        >
-          <MapIcon className="size-3.5" strokeWidth={2.3} aria-hidden="true" />
-          Peta RuteKita
-        </h2>
-        <a
-          data-testid="monitor-waze-link"
-          href={wazeNavigateUrl(selected ? { lat: selected.lat, lng: selected.lng } : null)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2 text-[11.5px] font-semibold text-moss underline-offset-2 hover:underline"
-        >
-          Buka Waze
-          <ExternalLink className="size-3" strokeWidth={2.3} aria-hidden="true" />
-        </a>
-      </div>
-
-      <div
-        role="group"
-        aria-label="Lapisan peta"
-        data-testid="soft-layer-bar"
-        className="rk-hscroll flex items-center gap-1.5 overflow-x-auto border-b border-line/70 bg-sand/70 px-2.5 py-2"
-      >
-        {LAYER_TOGGLES.map((toggle) => {
-          const active = layers[toggle.key];
-          return (
-            <button
-              key={toggle.key}
-              type="button"
-              data-testid={toggle.testId}
-              aria-pressed={active}
-              onClick={() => onToggleLayer?.(toggle.key)}
-              className={[
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-bold transition-colors duration-150",
-                active
-                  ? "border-forest/25 bg-card text-ink shadow-[0_6px_14px_-12px_rgba(18,33,27,0.55)]"
-                  : "border-line/70 bg-transparent text-muted/80 hover:bg-card/60",
-              ].join(" ")}
-            >
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full transition-opacity"
-                style={{ backgroundColor: toggle.dot, opacity: active ? 1 : 0.35 }}
-              />
-              <span className="sm:hidden">{toggle.shortLabel}</span>
-              <span className="hidden sm:inline">{toggle.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
       <div
         id="monitor-panel-map"
-        aria-labelledby="monitor-map-heading"
-        className="relative min-h-0 flex-1 overflow-hidden bg-[#F4EFE4]"
+        role="region"
+        aria-label="Peta interaktif Jabodetabek"
+        className="absolute inset-0 overflow-hidden bg-[#F4EFE4]"
       >
         {apiKey ? (
           <MonitorErrorBoundary
@@ -225,9 +195,9 @@ export function MonitorMapPanel({
         {selected ? (
           <div
             data-testid="monitor-selected-detail"
-            className="pointer-events-none absolute inset-x-3 bottom-3 z-30 sm:inset-x-4 sm:bottom-4"
+            className="pointer-events-auto absolute bottom-[calc(var(--rk-map-bottom-inset)+12px)] left-3 right-[calc(var(--rk-panel-space)+12px)] z-30 max-w-[420px]"
           >
-            <div className="flex items-start gap-2.5 rounded-[18px] border border-line bg-card/95 px-3 py-2.5 shadow-[0_18px_36px_-24px_rgba(18,33,27,0.6)] backdrop-blur-sm sm:px-3.5 sm:py-3">
+            <div className="relative flex items-start gap-2.5 rounded-[18px] border border-line bg-card py-2.5 pl-3 pr-11 shadow-panel sm:py-3 sm:pl-3.5">
               <SoftIncidentIcon type={selected.type} severity={selected.severity} size={38} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -244,6 +214,15 @@ export function MonitorMapPanel({
                 </p>
                 <p className="mt-0.5 text-[10.5px] font-medium text-muted">{selected.meta}</p>
               </div>
+              <button
+                type="button"
+                data-testid="monitor-selected-detail-close"
+                aria-label="Tutup detail insiden"
+                onClick={() => onSelect(null)}
+                className="absolute right-1 top-1 inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-sand hover:text-ink"
+              >
+                <X className="size-4" strokeWidth={2.4} aria-hidden="true" />
+              </button>
             </div>
           </div>
         ) : null}
@@ -252,9 +231,9 @@ export function MonitorMapPanel({
           <div
             data-testid="soft-vehicle-detail"
             data-id={selectedVehicle.id}
-            className="absolute inset-x-3 bottom-3 z-30 sm:inset-x-4 sm:bottom-4"
+            className="absolute bottom-[calc(var(--rk-map-bottom-inset)+12px)] left-3 right-[calc(var(--rk-panel-space)+12px)] z-30 max-w-[420px]"
           >
-            <div className="rounded-[18px] border border-line bg-card/95 px-3 py-2.5 shadow-[0_18px_36px_-24px_rgba(18,33,27,0.6)] backdrop-blur-sm sm:px-3.5 sm:py-3">
+            <div className="rounded-[18px] border border-line bg-card px-3 py-2.5 shadow-panel sm:px-3.5 sm:py-3">
               <div className="flex items-start gap-2.5">
                 <SoftVehicleIcon
                   kind={selectedVehicle.kind}
@@ -283,9 +262,9 @@ export function MonitorMapPanel({
                   data-testid="soft-vehicle-detail-close"
                   aria-label="Tutup detail kendaraan"
                   onClick={() => onSelectVehicle?.(null)}
-                  className="-mr-1 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-sand hover:text-ink"
+                  className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-sand hover:text-ink"
                 >
-                  <X className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                  <X className="size-4" strokeWidth={2.4} aria-hidden="true" />
                 </button>
               </div>
 
@@ -313,6 +292,81 @@ export function MonitorMapPanel({
           </div>
         ) : null}
       </div>
+
+      <div
+        ref={layerControlRef}
+        className="absolute right-[calc(var(--rk-panel-space)+12px)] top-[calc(var(--rk-map-top)+60px)] z-40 flex flex-col items-end lg:top-[calc(var(--rk-map-top)+60px)]"
+      >
+        <button
+          ref={layerToggleRef}
+          type="button"
+          data-testid="soft-layer-toggle"
+          aria-expanded={layersOpen}
+          aria-controls="soft-layer-bar"
+          onClick={() => setLayersOpen((value) => !value)}
+          className="inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[12px] font-bold text-ink shadow-soft transition-colors duration-150 hover:bg-sand"
+        >
+          <Layers className="size-4 text-moss" strokeWidth={2.3} aria-hidden="true" />
+          Lapisan
+          <ChevronDown
+            className={`size-3.5 transition-transform duration-150 ${layersOpen ? "rotate-180" : ""}`}
+            strokeWidth={2.4}
+            aria-hidden="true"
+          />
+        </button>
+
+        {layersOpen ? (
+          <div
+            id="soft-layer-bar"
+            role="group"
+            aria-label="Lapisan peta"
+            data-testid="soft-layer-bar"
+            className="rk-detail mt-2 w-[236px] rounded-[16px] border border-line bg-card p-1.5 shadow-panel"
+          >
+            {LAYER_TOGGLES.map((toggle) => {
+              const active = layers[toggle.key];
+              return (
+                <button
+                  key={toggle.key}
+                  type="button"
+                  data-testid={toggle.testId}
+                  aria-pressed={active}
+                  onClick={() => onToggleLayer?.(toggle.key)}
+                  className={[
+                    "flex h-11 w-full items-center gap-2.5 rounded-[12px] px-2.5 text-left text-[12.5px] font-bold transition-colors duration-150",
+                    active ? "bg-mint/60 text-ink" : "text-ink/70 hover:bg-sand",
+                  ].join(" ")}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 shrink-0 rounded-full transition-opacity"
+                    style={{ backgroundColor: toggle.dot, opacity: active ? 1 : 0.35 }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{toggle.label}</span>
+                  <span
+                    className={`shrink-0 text-[10px] font-bold uppercase tracking-[0.05em] ${
+                      active ? "text-forest" : "text-muted"
+                    }`}
+                  >
+                    {active ? "Aktif" : "Mati"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
+      <a
+        data-testid="monitor-waze-link"
+        href={wazeNavigateUrl(selected ? { lat: selected.lat, lng: selected.lng } : null)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="absolute right-[calc(var(--rk-panel-space)+12px)] top-[calc(var(--rk-map-top)+112px)] z-30 inline-flex h-11 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[12px] font-bold text-forest shadow-soft transition-colors duration-150 hover:bg-mint/50"
+      >
+        Buka Waze
+        <ExternalLink className="size-3.5" strokeWidth={2.3} aria-hidden="true" />
+      </a>
     </section>
   );
 }

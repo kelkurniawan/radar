@@ -1,4 +1,4 @@
-/** Public user shape returned by every auth / co-ride endpoint. Never includes passwordHash. */
+/** Public user shape returned by every auth endpoint. Never includes passwordHash. */
 export interface PublicUser {
   id: string;
   name: string;

@@ -1,8 +1,8 @@
 {
   "version": 8,
-  "name": "RuteKita Soft",
+  "name": "RADAR Soft",
   "metadata": {
-    "description": "Warm, low-contrast vector style for the RuteKita live monitor. Designed as a portable MapLibre style so the same palette and layers can ship in the mobile app."
+    "description": "Warm, low-contrast vector style for the RADAR live monitor. Designed as a portable MapLibre style so the same palette and layers can ship in the mobile app."
   },
   "center": [106.85, -6.35],
   "zoom": 9.6,

@@ -1,9 +1,9 @@
 import { parseScheduledTrip, sortTripsByDeparture } from "@/lib/scheduled/reminders";
 import type { ScheduledTrip, ScheduledTripView } from "@/types/scheduled";
 
-export const SCHEDULED_STORAGE_KEY = "rutekita.scheduled.v1";
-export const NOTIFIED_STORAGE_KEY = "rutekita.scheduled.notified.v1";
-const CHANGE_EVENT = "rutekita:scheduled-changed";
+export const SCHEDULED_STORAGE_KEY = "radar.scheduled.v1";
+export const NOTIFIED_STORAGE_KEY = "radar.scheduled.notified.v1";
+const CHANGE_EVENT = "radar:scheduled-changed";
 const MAX_LOCAL_TRIPS = 200;
 const MAX_NOTIFIED_IDS = 500;
 

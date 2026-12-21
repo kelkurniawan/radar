@@ -1,5 +1,5 @@
 /** Returns a same-origin relative path (single leading slash) or the fallback. Rejects `//host` and absolute URLs. */
-export function safeNextPath(raw: string | null | undefined, fallback = "/coride"): string {
+export function safeNextPath(raw: string | null | undefined, fallback = "/"): string {
   if (typeof raw !== "string") return fallback;
   const value = raw.trim();
   if (value.length === 0 || value.length > 512) return fallback;

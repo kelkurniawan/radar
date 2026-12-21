@@ -485,7 +485,7 @@ export function LocationCombobox({
               ↑↓ pilih · Enter masukkan · Esc tutup
             </span>
             <span className="rk-eyebrow shrink-0 text-[9px] text-muted">
-              {remote.degraded ? "Kurasi RuteKita" : "© OpenStreetMap"}
+              {remote.degraded ? "Kurasi RADAR" : "© OpenStreetMap"}
             </span>
           </div>
         </div>

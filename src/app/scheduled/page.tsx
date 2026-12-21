@@ -5,7 +5,7 @@ import { ScheduledTripsView } from "@/components/scheduled/ScheduledTripsView";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Jadwal perjalanan — RuteKita",
+  title: "Jadwal perjalanan — RADAR",
   description:
     "Kelola jadwal perjalanan Jabodetabek beserta pengingat sebelum waktu keberangkatan.",
 };

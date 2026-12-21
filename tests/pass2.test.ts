@@ -208,7 +208,7 @@ describe("pass 2 — ride-hailing handoff builder", () => {
         dropoffLng: String(destination.lng),
         fareEstimate: String(handoff.fareIdr),
         departure: departureIso,
-        source: "rutekita",
+        source: "radar",
       });
     }
   });
@@ -278,7 +278,7 @@ describe("pass 2 — ride-hailing handoff builder", () => {
     expect(params.fareEstimate).toBe(String(lastLeg.fareIdr));
     expect(params.fareEstimate).not.toBe(String(option.estimatedFareIdr));
     expect(params.departure).toBe(result.metrics.departureTime);
-    expect(params.source).toBe("rutekita");
+    expect(params.source).toBe("radar");
     expect(JSON.parse(JSON.stringify(handoff))).toEqual(handoff);
   });
 
@@ -449,7 +449,7 @@ describe("pass 2 — ride-hailing handoff builder", () => {
     expect(params.dropoffLng).toBe("106.8217");
     expect(params.fareEstimate).toBe("55500");
     expect(params.departure).toBe(departureIso);
-    expect(params.source).toBe("rutekita");
+    expect(params.source).toBe("radar");
 
     expect(handoff.copyText).toContain(`Dari: ${from.name}`);
     expect(handoff.copyText).toContain(`Ke: ${to.name}`);
@@ -638,7 +638,7 @@ describe("pass 2 — handoff invariants across the engine", () => {
             expect(params.dropoff, label).toBe(result.destination.name);
             expect(params.fareEstimate, label).toBe(String(option.estimatedFareIdr));
             expect(params.departure, label).toBe(result.metrics.departureTime);
-            expect(params.source, label).toBe("rutekita");
+            expect(params.source, label).toBe("radar");
             expect(params.scope, label).toBe("direct");
             expect(handoff.departureLabel, label).toBe(result.metrics.departureLabel);
           } else if (option.category === "combined") {
@@ -665,7 +665,7 @@ describe("pass 2 — handoff invariants across the engine", () => {
             expect(params.pickup, label).toBe(lastLeg.from);
             expect(params.dropoff, label).toBe(result.destination.name);
             expect(params.scope, label).toBe("last-mile");
-            expect(params.source, label).toBe("rutekita");
+            expect(params.source, label).toBe("radar");
           } else {
             expect(option.handoff, label).toBeUndefined();
             expect(option.deepLinkUrl, label).toBeUndefined();

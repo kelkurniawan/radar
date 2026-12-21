@@ -11,7 +11,7 @@ import type { RouteSearchRequest, RouteSearchResponse } from "@/types/commute";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Cari rute — RuteKita",
+  title: "Cari rute — RADAR",
   description:
     "Bandingkan 5–15 opsi rute dan akomodasi di Jabodetabek dengan estimasi tarif, waktu tempuh, dan panduan peta.",
 };

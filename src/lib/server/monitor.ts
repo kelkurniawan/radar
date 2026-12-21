@@ -149,7 +149,7 @@ function toPublicReport(
     createdAt: stored.createdAt,
     expiresAt: stored.expiresAt,
     resolvedAt: stored.resolvedAt,
-    reporterName: users.get(stored.reporterId)?.name ?? "Pengguna RuteKita",
+    reporterName: users.get(stored.reporterId)?.name ?? "Pengguna RADAR",
     isOwner: viewerId !== null && stored.reporterId === viewerId,
   };
 }
@@ -450,18 +450,18 @@ interface WazeCacheEntry {
 }
 
 const globalMonitor = globalThis as typeof globalThis & {
-  __rutekitaWazeFeedCache?: Map<string, WazeCacheEntry>;
+  __radarWazeFeedCache?: Map<string, WazeCacheEntry>;
 };
 
 function getWazeCache(): Map<string, WazeCacheEntry> {
-  if (!globalMonitor.__rutekitaWazeFeedCache) {
-    globalMonitor.__rutekitaWazeFeedCache = new Map();
+  if (!globalMonitor.__radarWazeFeedCache) {
+    globalMonitor.__radarWazeFeedCache = new Map();
   }
-  return globalMonitor.__rutekitaWazeFeedCache;
+  return globalMonitor.__radarWazeFeedCache;
 }
 
 export function resetMonitorWazeCacheForTests(): void {
-  globalMonitor.__rutekitaWazeFeedCache = new Map();
+  globalMonitor.__radarWazeFeedCache = new Map();
 }
 
 function wazeNotConfigured(): MonitorWazeFeedStatus {

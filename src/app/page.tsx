@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { LiveMonitor } from "@/components/monitor/LiveMonitor";
 import { getMonitorSnapshot } from "@/lib/server/monitor";
 import { getCurrentUserFromCookies } from "@/lib/server/session";
@@ -9,7 +7,7 @@ import type { MonitorSnapshot } from "@/types/monitor";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Peta live Jabodetabek — RuteKita",
+  title: "Peta live Jabodetabek | RADAR",
   description:
     "Pantau laporan jalan, estimasi lalu lintas, rute KRL/MRT/LRT dan bus umum, serta posisi armada menurut jadwal GTFS di Jabodetabek.",
 };
@@ -25,16 +23,15 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="rk-paper flex min-h-dvh flex-col">
-      <SiteHeader />
-      <main className="flex flex-1 flex-col">
-        <LiveMonitor
-          initialSnapshot={initialSnapshot}
-          user={user}
-          socialAccounts={getSocialAccounts()}
-        />
-      </main>
-      <SiteFooter />
-    </div>
+    <main className="rk-map-home relative w-full overflow-hidden bg-[#F4EFE4]">
+      <h1 className="sr-only">
+        Peta live Jabodetabek: laporan jalan, lalu lintas, dan armada angkutan umum
+      </h1>
+      <LiveMonitor
+        initialSnapshot={initialSnapshot}
+        user={user}
+        socialAccounts={getSocialAccounts()}
+      />
+    </main>
   );
 }

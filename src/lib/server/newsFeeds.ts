@@ -37,7 +37,7 @@ const NEWS_FUTURE_TOLERANCE_MS = 2 * 60 * 60 * 1000;
 const NEWS_TITLE_MAX = 150;
 const NEWS_SNIPPET_MAX = 220;
 // Tribun's RSS endpoints reject non-browser user agents with 403; keep an honest Mozilla-compatible crawler id.
-const USER_AGENT = "Mozilla/5.0 (compatible; RuteKita/1.0; +https://rutekita.local)";
+const USER_AGENT = "Mozilla/5.0 (compatible; RADAR/1.0; +https://radar.local)";
 
 export type NewsFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -441,11 +441,11 @@ interface CacheEntry {
 }
 
 const globalNews = globalThis as typeof globalThis & {
-  __rutekitaNewsFeedCache?: CacheEntry;
+  __radarNewsFeedCache?: CacheEntry;
 };
 
 export function resetNewsFeedCacheForTests(): void {
-  globalNews.__rutekitaNewsFeedCache = undefined;
+  globalNews.__radarNewsFeedCache = undefined;
 }
 
 function statusFromEntry(entry: CacheEntry): MonitorFeedStatus {
@@ -485,7 +485,7 @@ export async function getNewsFeed(options: NewsFeedOptions = {}): Promise<NewsFe
   const now = options.now ?? new Date();
   const nowMs = now.getTime();
   const feeds = options.feeds ?? NEWS_FEEDS;
-  const cached = globalNews.__rutekitaNewsFeedCache;
+  const cached = globalNews.__radarNewsFeedCache;
 
   if (cached && nowMs >= cached.fetchedAtMs) {
     const ttl = cached.ok ? NEWS_CACHE_TTL_MS : NEWS_ERROR_TTL_MS;
@@ -542,7 +542,7 @@ export async function getNewsFeed(options: NewsFeedOptions = {}): Promise<NewsFe
           ? "Gagal memperbarui feed berita; menampilkan data terakhir yang tersedia."
           : "Feed berita gagal dimuat. Coba lagi nanti.",
       };
-      globalNews.__rutekitaNewsFeedCache = entry;
+      globalNews.__radarNewsFeedCache = entry;
       return { alerts: entry.alerts, status: statusFromEntry(entry) };
     }
 
@@ -554,7 +554,7 @@ export async function getNewsFeed(options: NewsFeedOptions = {}): Promise<NewsFe
       lastFetchedAt: now.toISOString(),
       message: `Feed berita aktif — ${okFeeds}/${feeds.length} media${failureNote}, ${sorted.length} peringatan Jabodetabek.`,
     };
-    globalNews.__rutekitaNewsFeedCache = entry;
+    globalNews.__radarNewsFeedCache = entry;
     return { alerts: sorted, status: statusFromEntry(entry) };
   } catch {
     const previousAlerts = cached?.alerts ?? [];
@@ -569,7 +569,7 @@ export async function getNewsFeed(options: NewsFeedOptions = {}): Promise<NewsFe
         ? "Gagal memperbarui feed berita; menampilkan data terakhir yang tersedia."
         : "Feed berita gagal dimuat. Coba lagi nanti.",
     };
-    globalNews.__rutekitaNewsFeedCache = entry;
+    globalNews.__radarNewsFeedCache = entry;
     return { alerts: entry.alerts, status: statusFromEntry(entry) };
   }
 }

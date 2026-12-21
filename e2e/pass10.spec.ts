@@ -137,7 +137,8 @@ test.describe("Pass 10 — PetaBencana, news alerts, and official X panel", () =
     await expectMapReady(page);
     await page.getByTestId("monitor-refresh").click();
 
-    // 1. Source rows report PetaBencana and news statuses.
+    // 1. Source rows (Info tab) report PetaBencana and news statuses.
+    await page.getByTestId("map-tab-info").click();
     const petaRow = page.getByTestId("monitor-source-petabencana");
     await expect(petaRow).toHaveAttribute("data-status", "active");
     await expect(petaRow).toContainText("Aktif");
@@ -146,6 +147,7 @@ test.describe("Pass 10 — PetaBencana, news alerts, and official X panel", () =
     await expect(newsRow).toHaveAttribute("data-status", "active");
     await expect(newsRow).toContainText("Aktif");
     await expect(newsRow).toContainText("6/6 media");
+    await page.getByTestId("map-tab-laporan").click();
 
     // 2. All three automatic alerts render as cards and map markers.
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(3);
@@ -205,7 +207,8 @@ test.describe("Pass 10 — PetaBencana, news alerts, and official X panel", () =
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(3);
     await expect(page.getByTestId("monitor-marker")).toHaveCount(3);
 
-    // 5. Social panel: official accounts are listed, nothing loads from X until asked.
+    // 5. Social panel (Info tab): official accounts are listed, nothing loads from X until asked.
+    await page.getByTestId("map-tab-info").click();
     const socialPanel = page.getByTestId("monitor-social-panel");
     await expect(socialPanel).toBeVisible();
     await expect(page.getByTestId("social-account-TMCPoldaMetro")).toHaveAttribute("aria-pressed", "true");
@@ -223,11 +226,15 @@ test.describe("Pass 10 — PetaBencana, news alerts, and official X panel", () =
     await expect(page.getByTestId("social-load")).toHaveText("Muat feed @CommuterLine");
     await expect(page.getByTestId("social-embed")).toHaveCount(0);
 
-    // 6. Mobile widths stay free of horizontal overflow with the new panels.
+    // 6. Mobile widths stay free of horizontal overflow with the Info sheet expanded.
     await page.setViewportSize({ width: 360, height: 740 });
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "peek");
+    await page.getByTestId("map-sheet-toggle").click();
+    await expect(page.getByTestId("map-sheet")).toHaveAttribute("data-snap", "half");
     await expect(page.getByTestId("monitor-social-panel")).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("monitor-social-panel")).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
   });
 });

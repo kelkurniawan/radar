@@ -252,11 +252,11 @@ interface TomtomCacheEntry {
 }
 
 const globalTraffic = globalThis as typeof globalThis & {
-  __rutekitaTomtomTrafficCache?: TomtomCacheEntry;
+  __radarTomtomTrafficCache?: TomtomCacheEntry;
 };
 
 export function resetTomtomTrafficCacheForTests(): void {
-  globalTraffic.__rutekitaTomtomTrafficCache = undefined;
+  globalTraffic.__radarTomtomTrafficCache = undefined;
 }
 
 function notConfigured(): MonitorFeedStatus {
@@ -292,7 +292,7 @@ export async function getTomtomTraffic(options: TomtomTrafficOptions = {}): Prom
   if (!apiKey) return { alerts: [], status: notConfigured() };
 
   const nowMs = now.getTime();
-  const cached = globalTraffic.__rutekitaTomtomTrafficCache;
+  const cached = globalTraffic.__radarTomtomTrafficCache;
   if (cached && nowMs >= cached.fetchedAtMs) {
     const ttl = cached.ok ? TOMTOM_CACHE_TTL_MS : TOMTOM_ERROR_TTL_MS;
     if (nowMs - cached.fetchedAtMs < ttl) {
@@ -329,7 +329,7 @@ export async function getTomtomTraffic(options: TomtomTrafficOptions = {}): Prom
       lastFetchedAt: now.toISOString(),
       message: `Feed TomTom aktif — ${alerts.length} insiden jalan di Jabodetabek.`,
     };
-    globalTraffic.__rutekitaTomtomTrafficCache = entry;
+    globalTraffic.__radarTomtomTrafficCache = entry;
     return { alerts, status: statusFromEntry(entry) };
   } catch {
     const previousAlerts = cached?.alerts ?? [];
@@ -344,7 +344,7 @@ export async function getTomtomTraffic(options: TomtomTrafficOptions = {}): Prom
         ? "Gagal memperbarui feed TomTom; menampilkan data terakhir yang tersedia."
         : "Feed TomTom gagal dimuat. Periksa TOMTOM_API_KEY lalu coba lagi nanti.",
     };
-    globalTraffic.__rutekitaTomtomTrafficCache = entry;
+    globalTraffic.__radarTomtomTrafficCache = entry;
     return { alerts: previousAlerts, status: statusFromEntry(entry) };
   }
 }

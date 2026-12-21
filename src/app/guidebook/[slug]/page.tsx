@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,7 +31,6 @@ import {
 } from "@/lib/guidebook/data";
 import { getGuideLangFromCookies } from "@/lib/guidebook/lang";
 import { guideStrings } from "@/lib/guidebook/ui";
-import { getCurrentUserFromCookies } from "@/lib/server/session";
 import type { GuideLang } from "@/types/guidebook";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +42,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const place = getPlaceBySlug(slug);
-  if (!place) return { title: "Panduan — RuteKita" };
+  if (!place) return { title: "Panduan — RADAR" };
   return {
-    title: `${place.name.en} — Panduan RuteKita`,
+    title: `${place.name.en} — Panduan RADAR`,
     description: place.summary.en,
   };
 }
@@ -71,11 +70,6 @@ export default async function GuidePlacePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
-  if (!user) {
-    redirect(`/signin?next=${encodeURIComponent(`/guidebook/${slug}`)}`);
-  }
-
   const place = getPlaceBySlug(slug);
   if (!place) notFound();
 

@@ -39,7 +39,7 @@ export interface CommuterLocation {
   lng: number;
   aliases: string[];
   description: string;
-  /** "curated" = RuteKita dataset, "osm" = live OpenStreetMap geocoding. */
+  /** "curated" = RADAR dataset, "osm" = live OpenStreetMap geocoding. */
   source?: "curated" | "osm";
   /** Present for live geocoded places and for curated places the user annotated. */
   address?: IndonesianAddress;
