@@ -23,7 +23,8 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
     await page.goto("/guidebook");
     await expect(page).toHaveURL(/\/guidebook$/);
     await expect(page.getByTestId("guidebook-app")).toBeVisible();
-    await expect(page.getByTestId("guide-card")).toHaveCount(50);
+    await expect(page.getByTestId("guide-cover")).toBeVisible();
+    await expect(page.getByTestId("guide-deck-picks")).toBeVisible();
     await expect(page.getByTestId("nav-signin")).toBeVisible();
     await expect(page.getByTestId("nav-signup")).toBeVisible();
 
@@ -58,21 +59,28 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
     const cards = page.getByTestId("guide-card");
     await expect(page.getByTestId("guidebook-app")).toBeVisible();
     await expect(page.getByTestId("nav-guidebook")).toBeVisible();
-    await expect(cards).toHaveCount(50);
+    await expect(page.getByTestId("guide-cover")).toBeVisible();
     await expect(page.getByTestId("guide-result-count")).toContainText("50 tempat ditemukan");
+
+    await page.getByTestId("guide-view-list").click();
+    await expect(cards).toHaveCount(12);
+    await expect(page.getByTestId("guide-load-more")).toBeVisible();
 
     await page.getByTestId("guide-search-input").fill("monas");
     await expect(cards).toHaveCount(1);
     await expect(page.locator('[data-testid="guide-card"][data-slug="monas"]')).toBeVisible();
     await page.getByTestId("guide-reset-filters").click();
-    await expect(cards).toHaveCount(50);
+    await expect(cards).toHaveCount(12);
 
     await page.getByTestId("guide-cat-food").click();
+    await expect(page.getByTestId("guide-result-count")).toContainText("13 tempat ditemukan");
+    await expect(cards).toHaveCount(12);
+    await page.getByTestId("guide-load-more").click();
     await expect(cards).toHaveCount(13);
     await page.getByTestId("guide-region-jakarta").click();
     await expect(cards).toHaveCount(8);
     await page.getByTestId("guide-reset-filters").click();
-    await expect(cards).toHaveCount(50);
+    await expect(cards).toHaveCount(12);
 
     await page.getByTestId("guide-view-map").click();
     await expect(page.getByTestId("guide-map")).toHaveAttribute("data-status", "ready");
@@ -89,7 +97,7 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
     await expect(cards.first()).toContainText("Thousand Islands");
     await expect(cards.first()).not.toContainText("Kepulauan Seribu");
     await page.getByTestId("guide-reset-filters").click();
-    await expect(cards).toHaveCount(50);
+    await expect(cards).toHaveCount(12);
 
     await page.locator('[data-testid="guide-card"][data-slug="monas"]').click();
     await expect(page).toHaveURL(/\/guidebook\/monas$/);
@@ -98,6 +106,8 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
       "National Monument (Monas)",
     );
     await expect(page.locator('[data-testid="guide-nearest-transit"] li').first()).toBeVisible();
+    await expect(page.getByTestId("guide-arrival-steps")).toBeVisible();
+    await expect(page.getByTestId("guide-stay")).toBeVisible();
     await expect(page.getByTestId("guide-nearby-card").first()).toBeVisible();
     await expect(page.getByTestId("guide-open-routes")).toHaveAttribute("href", "/routes?to=monas");
 
@@ -144,7 +154,11 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
       await page.goto("/guidebook");
       await expect(page).toHaveURL(/\/guidebook$/);
 
-      await expect(page.getByTestId("guide-card")).toHaveCount(50);
+      await expect(page.getByTestId("guide-cover")).toBeVisible();
+      await expect(page.getByTestId("guide-deck-picks")).toBeVisible();
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+      await page.getByTestId("guide-view-list").click();
+      await expect(page.getByTestId("guide-card").first()).toBeVisible();
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       await expect(page.getByTestId("nav-guidebook")).toBeVisible();
       const navRect = await page.getByTestId("nav-guidebook").boundingBox();

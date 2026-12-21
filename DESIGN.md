@@ -120,6 +120,40 @@ labels):
 Coral appears only as the live dot in the hero caption; everything else is Ink,
 Bone, Surface, Forest, and Mint.
 
+## Guidebook (`/guidebook`)
+
+The public guidebook reads like a magazine edition, not a directory. It has two
+surfaces that share one editorial voice.
+
+**Edition page.** A masthead (`Panduan RADAR · Edisi Jabodetabek`), one cover
+story that the filters can change, then preference filters (`Suasana`: spot foto,
+bareng anak, indoor, malam, hemat, dekat transit) above category, area, and
+search. Three views: `Jelajah` (default), `Daftar`, and `Peta`.
+
+- `Jelajah` opens with `Pilihan RADAR`, a curated ten across regions, then one
+  horizontal photo deck per area. Cards are swipeable, snap-scrolled 4:5 covers
+  with the place name, area, price band, and a Google rating badge when available.
+- `Daftar` is a two-column phone grid and three-column desktop grid, 12 at a time
+  with `Muat lebih banyak`.
+- `Peta` keeps the map with a scrollable place list.
+- Without Google data, a card falls back to a category plate (tinted paper, large
+  monogram, category glyph, no rating badge). The layout never invents a score.
+
+**Place spread.** Photo gallery first, then the title block with price, hours, and
+verification date, then the Google rating strip (average, stars, review count,
+link to Google Maps), the editorial description and tips, up to three review
+excerpts with author and relative time, an arrival timeline (ride, walk, arrive)
+built from schedule data, nearby stays from the accommodation entries, a
+two-place `Kombinasi sehari`, the map, and the existing transit list.
+
+**Google content.** Ratings, reviews, and photos come from the official Places
+API through the server. Photos are streamed through `/api/guide/photo` so the key
+stays on the server, and content is cached for seven days, below Google's 30-day
+limit. Cards, the gallery, and review blocks all carry Google attribution; the
+footnote states that ratings and photos come from Google Maps. Place IDs are
+resolved once with `npm run sync:places` and stored in
+`src/content/guidebook/google-place-ids.json`.
+
 ## Interaction and states
 
 Every data view has loading, empty, and error states. Every interactive element

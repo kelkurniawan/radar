@@ -12,7 +12,15 @@ import {
   nearbyPlaces,
   guidePlaceToPlaceInput,
 } from "@/lib/guidebook/data";
+import {
+  GUIDE_MOODS,
+  MOOD_LABELS,
+  EDITOR_PICKS,
+  TRANSIT_FRIENDLY_KM,
+} from "@/content/guidebook/moods";
+import { formatRating, formatReviewCount, reviewExcerpt } from "@/lib/guidebook/format";
 import { normalizeGuideLang } from "@/lib/guidebook/lang";
+import { editorPickPlaces, rankGuidePlaces } from "@/lib/guidebook/picks";
 import { guideStrings } from "@/lib/guidebook/ui";
 import {
   CATEGORY_ACCENT,
@@ -25,6 +33,7 @@ import {
 import { QUICK_SAMPLES } from "@/lib/engine/locations";
 import { searchRoutesWithContext } from "@/lib/engine/search";
 import { locationFromPlaceInput } from "@/lib/server/geocode";
+import type { GuideMediaSummary } from "@/types/guidebook";
 
 const ROOT = join(__dirname, "..");
 const readJson = (relative: string) =>
@@ -228,5 +237,73 @@ describe("guidebook helpers", () => {
       { destination: location! },
     );
     expect(result.options.length).toBeGreaterThan(0);
+  });
+});
+
+describe("guidebook magazine layers", () => {
+  const places = getAllPlaces();
+  const mediaOf = (rating: number, reviewCount: number): GuideMediaSummary => ({
+    rating,
+    reviewCount,
+    photoUrl: null,
+    photoCredit: null,
+    mapsUrl: null,
+  });
+
+  it("filters by mood tags, budget, and nearby transit", () => {
+    for (const mood of GUIDE_MOODS) {
+      expect(MOOD_LABELS[mood].id).toBeTruthy();
+      expect(MOOD_LABELS[mood].en).toBeTruthy();
+    }
+
+    const budget = filterGuidePlaces({ mood: "budget" }, places);
+    expect(budget.length).toBeGreaterThan(0);
+    expect(budget.every((place) => place.priceBand === "free" || place.priceBand === "cheap")).toBe(
+      true,
+    );
+
+    const transitKm = Object.fromEntries(
+      places.map((place, index) => [place.slug, index % 2 === 0 ? 3 : 0.8]),
+    );
+    const transit = filterGuidePlaces({ mood: "transit", transitKm }, places);
+    expect(transit.length).toBe(places.filter((_, index) => index % 2 === 1).length);
+    expect(transit.every((place) => transitKm[place.slug] <= TRANSIT_FRIENDLY_KM)).toBe(true);
+
+    expect(filterGuidePlaces({ mood: "all" }, places).length).toBe(places.length);
+  });
+
+  it("ranks editor picks first, then Google rating", () => {
+    const ranked = rankGuidePlaces(places, {});
+    const picks = editorPickPlaces(ranked, 10);
+    expect(picks.length).toBe(10);
+    expect(picks[0].slug).toBe(EDITOR_PICKS[0]);
+
+    const rated = rankGuidePlaces(
+      places.filter((place) => place.slug === "ancol" || place.slug === "pasar-santa"),
+      { ancol: mediaOf(4.9, 10), "pasar-santa": mediaOf(4.1, 900) },
+    );
+    expect(rated[0].slug).toBe("ancol");
+
+    const withPicksAndRating = rankGuidePlaces(places, {
+      "pulau-pari": mediaOf(5, 99999),
+    });
+    expect(withPicksAndRating[0].slug).toBe(EDITOR_PICKS[0]);
+
+    const noPicks = places.filter((place) => !EDITOR_PICKS.includes(place.slug));
+    expect(editorPickPlaces(rankGuidePlaces(noPicks, {}), 5)).toHaveLength(5);
+  });
+
+  it("formats ratings, review counts, and review excerpts", () => {
+    expect(formatRating(4.6, "id")).toBe("4,6");
+    expect(formatRating(4.6, "en")).toBe("4.6");
+    expect(formatReviewCount(980, "id")).toBe("980");
+    expect(formatReviewCount(12840, "id")).toBe("12,8 rb");
+    expect(formatReviewCount(12840, "en")).toBe("12.8k");
+    expect(formatReviewCount(128400, "id")).toBe("128 rb");
+    const long = "Tempatnya bersih dan ramah untuk keluarga ".repeat(10);
+    const excerpt = reviewExcerpt(long, 80);
+    expect(excerpt.length).toBeLessThanOrEqual(81);
+    expect(excerpt.endsWith("…")).toBe(true);
+    expect(reviewExcerpt("Pendek saja", 80)).toBe("Pendek saja");
   });
 });

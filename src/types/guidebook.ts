@@ -62,6 +62,27 @@ export interface GuideBasicsArticle {
   sources?: string[];
 }
 
+/** Google Maps content shown next to our own editorial copy, cached at most 7 days. */
+export interface GuideMediaSummary {
+  rating: number | null;
+  reviewCount: number | null;
+  photoUrl: string | null;
+  photoCredit: string | null;
+  mapsUrl: string | null;
+}
+
+export interface GuideReviewItem {
+  author: string;
+  rating: number;
+  time: string;
+  text: string;
+}
+
+export interface GuidePlaceDetail extends GuideMediaSummary {
+  photos: { url: string; credit: string | null }[];
+  reviews: GuideReviewItem[];
+}
+
 export interface GuideNearestTransit {
   name: string;
   lineName: string;
