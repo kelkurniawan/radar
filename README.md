@@ -12,7 +12,7 @@ Peta live Jabodetabek: laporan warga, peringatan otomatis, estimasi armada dari 
 [![Tests: 231 passing](https://img.shields.io/badge/tests-231%20passing-brightgreen.svg)](tests)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-ff69b4.svg)](CONTRIBUTING.md)
 
-**Live demo:** [radar-seven.vercel.app](https://radar-seven.vercel.app) · [Quick start](#quick-start) · [Features](#feature-tour) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Technical reference](docs/REFERENCE.md)
+**Live demo:** [rutekita-seven.vercel.app](https://rutekita-seven.vercel.app) · [Quick start](#quick-start) · [Features](#feature-tour) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Technical reference](docs/REFERENCE.md)
 
 </div>
 
