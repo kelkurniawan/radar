@@ -92,6 +92,13 @@ test.describe("Pass 10 — PetaBencana, news alerts, and official X panel", () =
           count: 1,
           message: "Feed Waze aktif — 1 peringatan dalam area Jabodetabek.",
         },
+        tomtom: {
+          status: "not-configured",
+          configured: false,
+          lastFetchedAt: null,
+          count: 0,
+          message: "Feed lalu lintas TomTom belum dikonfigurasi.",
+        },
         petabencana: {
           status: "active",
           configured: true,

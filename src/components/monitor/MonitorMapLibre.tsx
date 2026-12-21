@@ -43,6 +43,8 @@ const PITCH_3D = 48;
 const BEARING_3D = -14;
 
 const SOURCE_TRAFFIC = "soft-traffic";
+const SOURCE_TOMTOM = "soft-tomtom-flow";
+const LAYER_TOMTOM = "soft-tomtom-flow";
 const SOURCE_WAZE = "soft-waze-jams";
 const SOURCE_BUS = "soft-bus";
 const SOURCE_RAIL = "soft-rail";
@@ -83,6 +85,8 @@ export interface MonitorMapLibreProps {
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
   layers?: SoftLayerVisibility;
+  /** True when the TomTom incident feed is active; live flow tiles replace the heuristic corridors. */
+  tomtomActive?: boolean;
   /** Ticking clock from the monitor; drives traffic colours without re-creating the map. */
   clockMs?: number;
 }
@@ -152,6 +156,7 @@ export function MonitorMapLibre({
   selectedVehicleId = null,
   onSelectVehicle,
   layers = DEFAULT_SOFT_LAYERS,
+  tomtomActive = false,
   clockMs,
 }: MonitorMapLibreProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -164,6 +169,7 @@ export function MonitorMapLibre({
   const selectedIdRef = useRef(selectedId);
   const selectedVehicleIdRef = useRef(selectedVehicleId);
   const layersRef = useRef(layers);
+  const tomtomActiveRef = useRef(tomtomActive);
   const clockRef = useRef(clockMs ?? Date.now());
   const trafficSigRef = useRef("");
   const [status, setStatus] = useState<MapStatus>("loading");
@@ -191,6 +197,10 @@ export function MonitorMapLibre({
   useEffect(() => {
     layersRef.current = layers;
   }, [layers]);
+
+  useEffect(() => {
+    tomtomActiveRef.current = tomtomActive;
+  }, [tomtomActive]);
 
   useEffect(() => {
     if (typeof clockMs === "number") {
@@ -247,8 +257,8 @@ export function MonitorMapLibre({
   }, []);
 
   const legendRows = useMemo(
-    () => trafficLegendRows({ response: waze, failed: wazeFailed }),
-    [waze, wazeFailed],
+    () => trafficLegendRows({ response: waze, failed: wazeFailed, tomtomActive }),
+    [waze, wazeFailed, tomtomActive],
   );
 
   const items = useMemo<MarkerItem[]>(() => {
@@ -332,7 +342,7 @@ export function MonitorMapLibre({
           if (cancelled) return;
           styleLoaded = true;
           window.clearTimeout(timer);
-          installSoftLayers(created, layersRef.current, clockRef.current);
+          installSoftLayers(created, layersRef.current, clockRef.current, tomtomActiveRef.current);
           trafficSigRef.current = trafficSignature(clockRef.current);
           setStatus("ready");
         });
@@ -380,7 +390,8 @@ export function MonitorMapLibre({
     const map = mapRef.current;
     if (!map) return;
     try {
-      setLayerVisibility(map, layers);
+      ensureTomtomLayer(map, tomtomActive);
+      setLayerVisibility(map, layers, tomtomActive);
       const signature = trafficSignature(nowForTraffic);
       if (signature !== trafficSigRef.current) {
         trafficSigRef.current = signature;
@@ -390,7 +401,7 @@ export function MonitorMapLibre({
     } catch {
       // style not ready or map tearing down
     }
-  }, [status, layers, nowForTraffic]);
+  }, [status, layers, nowForTraffic, tomtomActive]);
 
   // Push the latest Waze jam lines into the geojson source whenever the feed answers.
   useEffect(() => {
@@ -746,10 +757,44 @@ function firstSymbolLayerId(map: MapLibreMap): string | undefined {
   }
 }
 
+function tomtomTileUrlTemplate(): string {
+  return `${window.location.origin}/api/traffic/tomtom/{z}/{x}/{y}`;
+}
+
+/** Adds the proxied TomTom flow raster under our overlays only while the feed is active. */
+function ensureTomtomLayer(map: MapLibreMap, active: boolean): void {
+  if (!active) return;
+  if (!map.getSource(SOURCE_TOMTOM)) {
+    map.addSource(SOURCE_TOMTOM, {
+      type: "raster",
+      tiles: [tomtomTileUrlTemplate()],
+      tileSize: 256,
+      minzoom: 0,
+      maxzoom: 22,
+      attribution: "© TomTom",
+    });
+  }
+  if (!map.getLayer(LAYER_TOMTOM)) {
+    const beforeId = map.getLayer("soft-traffic-casing")
+      ? "soft-traffic-casing"
+      : firstSymbolLayerId(map);
+    map.addLayer(
+      {
+        id: LAYER_TOMTOM,
+        type: "raster",
+        source: SOURCE_TOMTOM,
+        paint: { "raster-opacity": 0.85 },
+      },
+      beforeId,
+    );
+  }
+}
+
 function installSoftLayers(
   map: MapLibreMap,
   layers: SoftLayerVisibility,
   nowMs: number,
+  tomtomActive: boolean = false,
 ): void {
   const beforeId = firstSymbolLayerId(map);
   if (!map.getSource(SOURCE_TRAFFIC)) {
@@ -876,17 +921,23 @@ function installSoftLayers(
     },
   });
 
-  setLayerVisibility(map, layers);
+  ensureTomtomLayer(map, tomtomActive);
+  setLayerVisibility(map, layers, tomtomActive);
 }
 
-function setLayerVisibility(map: MapLibreMap, layers: SoftLayerVisibility): void {
+function setLayerVisibility(
+  map: MapLibreMap,
+  layers: SoftLayerVisibility,
+  tomtomActive: boolean = false,
+): void {
   const set = (id: string, visible: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
   };
-  set("soft-traffic-casing", layers.traffic);
-  set("soft-traffic-line", layers.traffic);
+  set("soft-traffic-casing", layers.traffic && !tomtomActive);
+  set("soft-traffic-line", layers.traffic && !tomtomActive);
   set("soft-waze-jam-casing", layers.traffic);
   set("soft-waze-jam-line", layers.traffic);
+  set(LAYER_TOMTOM, layers.traffic && tomtomActive);
   set("soft-bus-casing", layers.bus);
   set("soft-bus-line", layers.bus);
   set("soft-rail-casing", layers.rail);

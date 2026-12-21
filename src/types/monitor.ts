@@ -8,8 +8,8 @@ export type MonitorReportType =
 
 export type MonitorSeverity = "low" | "medium" | "high";
 export type MonitorReportStatus = "active" | "resolved";
-export type MonitorSourceId = "manual" | "waze-feed" | "petabencana" | "news";
-export type MonitorAutoAlertSource = "waze-feed" | "petabencana" | "news";
+export type MonitorSourceId = "manual" | "waze-feed" | "tomtom" | "petabencana" | "news";
+export type MonitorAutoAlertSource = "waze-feed" | "tomtom" | "petabencana" | "news";
 
 /** A community report submitted by a signed-in user. */
 export interface MonitorReport {
@@ -33,7 +33,8 @@ export interface MonitorReport {
 
 /**
  * An incident automatically ingested from an external source: the Waze for
- * Cities feed, PetaBencana.id citizen reports, or keyword-matched news RSS.
+ * Cities feed, TomTom Traffic incidents, PetaBencana.id citizen reports, or
+ * keyword-matched news RSS.
  */
 export interface MonitorAutoAlert {
   id: string;
@@ -74,6 +75,7 @@ export interface MonitorSources {
   /** Waze live map embed is always available from the client. */
   wazeEmbed: boolean;
   wazeFeed: MonitorFeedStatus;
+  tomtom: MonitorFeedStatus;
   petabencana: MonitorFeedStatus;
   news: MonitorFeedStatus;
 }

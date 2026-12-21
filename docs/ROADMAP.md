@@ -2,7 +2,7 @@
 
 RuteKita exists to make it easier to move around Jabodetabek without a car — connecting ride-hailing, taxis, KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, and park-and-ride into one comparison, plus a live picture of disruptions. The roadmap below is a living list; open an issue or start a discussion if you want to own one of these.
 
-## Shipped (Passes 1–10)
+## Shipped (Passes 1–11)
 
 - [x] Route discovery with 13–15 options per search, fares in IDR, optimal-route scoring
 - [x] Ride-hailing app handoff (mobile app links, desktop web links, copy fallback)
@@ -13,6 +13,7 @@ RuteKita exists to make it easier to move around Jabodetabek without a car — c
 - [x] Real road routing (OSRM/Valhalla) and live place search (Photon/Nominatim)
 - [x] Indonesian street-address parsing, scheduled trips, in-app reminders
 - [x] PetaBencana.id citizen reports, six Indonesian news RSS feeds, lazy official X timeline
+- [x] TomTom Traffic live road incidents and flow tiles on the live map (optional free-tier key, server-side proxy, © TomTom attribution)
 
 ## Next up
 

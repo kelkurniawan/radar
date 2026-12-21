@@ -3,6 +3,7 @@ import { COMMUTER_LOCATIONS } from "@/lib/engine/locations";
 import { apiError } from "@/lib/server/http";
 import { getNewsFeed } from "@/lib/server/newsFeeds";
 import { getPetabencanaFeed } from "@/lib/server/petabencana";
+import { getTomtomTraffic } from "@/lib/server/tomtomTraffic";
 import {
   readStoreData,
   withStoreTransaction,
@@ -19,7 +20,7 @@ import type {
 } from "@/types/monitor";
 
 export const MONITOR_DISCLAIMER =
-  "Laporan pengguna adalah klaim komunitas yang belum diverifikasi. Peringatan otomatis berasal dari sumber pihak ketiga (Waze for Cities, PetaBencana.id, dan berita daring) dan dapat terlambat atau tidak lengkap; lokasi peringatan berita adalah perkiraan dari kata kunci judul. Selalu utamakan keselamatan di jalan.";
+  "Laporan pengguna adalah klaim komunitas yang belum diverifikasi. Peringatan otomatis berasal dari sumber pihak ketiga (Waze for Cities, TomTom Traffic, PetaBencana.id, dan berita daring) dan dapat terlambat atau tidak lengkap; lokasi peringatan berita adalah perkiraan dari kata kunci judul. Selalu utamakan keselamatan di jalan.";
 
 export const REPORT_TTL_MS = 3 * 60 * 60 * 1000;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
@@ -581,8 +582,9 @@ export async function getMonitorSnapshot(
   options: MonitorSnapshotOptions = {},
 ): Promise<MonitorSnapshot> {
   const data = await readStoreData();
-  const [waze, petabencana, news] = await Promise.all([
+  const [waze, tomtom, petabencana, news] = await Promise.all([
     getWazeFeed(now),
+    getTomtomTraffic({ now, fetchImpl: options.fetchImpl }),
     getPetabencanaFeed({ now, fetchImpl: options.fetchImpl }),
     getNewsFeed({ now, fetchImpl: options.fetchImpl }),
   ]);
@@ -597,7 +599,7 @@ export async function getMonitorSnapshot(
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
     .map((report) => toPublicReport(report, users, viewerId));
 
-  const autoAlerts = [...waze.alerts, ...petabencana.alerts, ...news.alerts].sort(
+  const autoAlerts = [...waze.alerts, ...tomtom.alerts, ...petabencana.alerts, ...news.alerts].sort(
     (a, b) => b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id),
   );
 
@@ -608,6 +610,7 @@ export async function getMonitorSnapshot(
       googleTrafficLayer: Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim()),
       wazeEmbed: true,
       wazeFeed: waze.status,
+      tomtom: tomtom.status,
       petabencana: petabencana.status,
       news: news.status,
     },

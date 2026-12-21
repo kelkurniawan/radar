@@ -64,7 +64,7 @@ const LOCATIONS_BY_REGION = REGION_ORDER.map((region) => ({
   locations: COMMUTER_LOCATIONS.filter((location) => location.region === region),
 }));
 
-type SourceFilter = "all" | "manual" | "waze-feed" | "petabencana" | "news";
+type SourceFilter = "all" | "manual" | "waze-feed" | "tomtom" | "petabencana" | "news";
 type TypeFilter = "all" | MonitorReportType;
 type LoadMode = "initial" | "refresh" | "silent";
 
@@ -286,8 +286,10 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const totalFiltered = filteredReports.length + filteredAlerts.length;
   const wazeFeed = snapshot?.sources.wazeFeed;
+  const tomtomFeed = snapshot?.sources?.tomtom;
   const petabencanaFeed = snapshot?.sources.petabencana;
   const newsFeed = snapshot?.sources.news;
+  const tomtomActive = tomtomFeed?.status === "active";
 
   // Stagger the visible incident cards with Anime.js whenever the filtered set changes.
   const cardsRef = useRef<HTMLDivElement>(null);
@@ -322,8 +324,9 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           <p className="mt-2 hidden text-[13.5px] leading-relaxed text-muted sm:block">
             Laporan komunitas, kondisi lalu lintas, jaringan KRL/MRT/LRT dan bus umum
             (TransJakarta, Transjabodetabek, JakLingko), posisi armada menurut jadwal GTFS, plus
-            laporan warga PetaBencana.id, berita insiden Jabodetabek, dan feed akun resmi X dalam
-            satu peta halus. Posisi armada adalah estimasi jadwal, bukan GPS resmi.
+            laporan warga PetaBencana.id, berita insiden Jabodetabek, insiden TomTom Traffic, dan
+            feed akun resmi X dalam satu peta halus. Posisi armada adalah estimasi jadwal, bukan GPS
+            resmi.
           </p>
         </div>
         <div className="rk-hscroll -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5 lg:flex-wrap lg:justify-end">
@@ -359,6 +362,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
               onSelectVehicle={selectVehicle}
               layers={layers}
               onToggleLayer={toggleLayer}
+              tomtomActive={tomtomActive}
             />
           </div>
           <div className="mt-3">
@@ -371,10 +375,11 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           </div>
           <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted sm:text-[11.5px]">
             Ketuk lencana insiden atau ikon armada untuk detail. Posisi armada dihitung dari jadwal
-            GTFS dan merupakan estimasi, bukan GPS resmi operator. Kondisi lalu lintas juga
-            estimasi berdasarkan jam sibuk. Peta dasar gratis dari OpenFreeMap (OpenMapTiles,
-            OpenStreetMap contributors) dengan gaya RuteKita Soft; gunakan tombol 2D/3D untuk
-            kemiringan. Tautan Buka Waze membuka peta resmi Waze di tab baru.
+            GTFS dan merupakan estimasi, bukan GPS resmi operator. Kondisi lalu lintas adalah
+            estimasi berbasis jam sibuk WIB, kecuali saat lapisan arus TomTom aktif (data live
+            © TomTom). Peta dasar gratis dari OpenFreeMap (OpenMapTiles, OpenStreetMap contributors)
+            dengan gaya RuteKita Soft; gunakan tombol 2D/3D untuk kemiringan. Tautan Buka Waze
+            membuka peta resmi Waze di tab baru.
           </p>
         </div>
 
@@ -579,7 +584,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
                 label="Estimasi lalu lintas & peta halus"
                 status="Aktif"
                 tone="ok"
-                description="Gaya peta RuteKita Soft dan lapisan lalu lintas adalah estimasi berbasis jam sibuk WIB, bukan sensor lapangan atau data resmi operator."
+                description="Gaya peta RuteKita Soft dan lapisan lalu lintas adalah estimasi berbasis jam sibuk WIB, bukan sensor lapangan atau data resmi operator. Saat TomTom aktif, garis estimasi diganti ubin arus lalu lintas TomTom langsung di peta."
               />
               <SourceRow
                 label="Lalu lintas Google Maps"
@@ -617,6 +622,38 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
                 extra={
                   wazeFeed?.lastFetchedAt
                     ? `Terakhir diambil ${formatClockWib(wazeFeed.lastFetchedAt)}`
+                    : undefined
+                }
+              />
+              <SourceRow
+                testId="monitor-source-tomtom"
+                dataStatus={tomtomFeed?.status ?? "not-configured"}
+                label="Feed lalu lintas TomTom"
+                status={
+                  tomtomFeed?.status === "active"
+                    ? "Aktif"
+                    : tomtomFeed?.status === "error"
+                      ? "Gagal dimuat"
+                      : "Belum dikonfigurasi"
+                }
+                tone={
+                  tomtomFeed?.status === "active"
+                    ? "ok"
+                    : tomtomFeed?.status === "error"
+                      ? "error"
+                      : "warn"
+                }
+                description={
+                  tomtomFeed?.message ??
+                  "Opsional. Set TOMTOM_API_KEY dari paket gratis TomTom (tanpa kartu kredit) untuk insiden jalan dan arus lalu lintas langsung di peta."
+                }
+                extra={
+                  tomtomFeed?.configured
+                    ? `Atribusi: © TomTom${
+                        tomtomFeed.lastFetchedAt
+                          ? ` · terakhir diambil ${formatClockWib(tomtomFeed.lastFetchedAt)}`
+                          : ""
+                      }`
                     : undefined
                 }
               />
@@ -702,6 +739,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
                 <option value="all">Semua sumber</option>
                 <option value="manual">{SOURCE_LABELS.manual}</option>
                 <option value="waze-feed">{SOURCE_LABELS["waze-feed"]}</option>
+                <option value="tomtom">{SOURCE_LABELS.tomtom}</option>
                 <option value="petabencana">{SOURCE_LABELS.petabencana}</option>
                 <option value="news">{SOURCE_LABELS.news}</option>
               </select>

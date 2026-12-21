@@ -102,11 +102,19 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **Official X panel** — `src/components/monitor/SocialFeedPanel.tsx` lists six verified official accounts (TMC Polda Metro Jaya, KAI Commuter, Jasa Marga, BPBD DKI Jakarta, Dishub DKI Jakarta, TransJakarta; override with `SOCIAL_X_ACCOUNTS="handle: Label, …"`). Nothing is requested from X until the user presses **Muat feed @…**; the official `widgets.js` embed is then loaded into the panel, with an honest fallback message and the direct `https://x.com/<handle>` link if the embed cannot load. No posts are scraped, copied, or stored.
 - **Disclaimer** — the monitor disclaimer now names Waze for Cities, PetaBencana.id, and online news as third-party sources and states that news locations are headline-keyword approximations.
 
+### Pass 11 — TomTom live road feed (optional free tier)
+
+- **Why TomTom** — none of the checked third-party transit sites or public Jakarta portals offered a keyless official live road feed for Jabodetabek, and unofficial scrapers are excluded by the contributor ground rule. TomTom Traffic's free "Start building" plan (no credit card; 2,500 non-tile requests/day and 50,000 tile requests/day) provides both incidents and flow data through official APIs, so only those APIs are used — no scraping.
+- **Incidents** — `src/lib/server/tomtomTraffic.ts` calls TomTom Incident Details v5 with `language=id-ID`, `timeValidityFilter=present`, an 8 s timeout, 120 s success / 30 s error cache, a 2 MB per-response cap, last-good retention on failure, and never throws. TomTom rejects bboxes over 10,000 km², so the Jabodetabek bbox `106.25,-7,107.55,-5.9` (~17,600 km²) is requested as two adjacent halves over the same latitude band (`106.25–106.9` and `106.9–107.55`, ~8,800 km² each), fetched in parallel and merged/deduped by incident ID; both halves must succeed, otherwise the refresh reports an error and keeps the last good data. Incidents map honestly: `iconCategory` 1 accident, 6 jam (with an estimated delay note when TomTom reports `delay`), 7/8/9 closure/lane/roadworks, 11 flooding, others `lainnya`; `magnitudeOfDelay` 3–4 high, 1 low, otherwise medium; geometry is a point or the middle vertex of a LineString/MultiLineString, filtered to the bbox, sorted newest first, deduped, capped at 150. Source `tomtom`, label "TomTom Traffic", cards chip `TomTom Traffic · Otomatis`.
+- **Live flow tiles** — `GET /api/traffic/tomtom/[z]/[x]/[y]` proxies TomTom Raster Flow Tiles v4 with the fixed `relative0` style (`tileSize=256`, zoom 0–22, full XYZ range validated; malformed requests answer 400 without touching the network). `TOMTOM_API_KEY` stays server-side: unconfigured requests answer a 1×1 transparent PNG with `no-store`; valid PNG responses are cached 60 s at the edge; upstream errors or non-PNG bodies answer 502 (404 passes through). In MapLibre the raster layer `soft-tomtom-flow` is added with `© TomTom` attribution before the first symbol layer; while active it replaces the heuristic corridor lines, and the legend uses TomTom's five-colour `relative0` ramp (`#2EAB30`, `#F1BF40`, `#F18237`, `#E70704`, `#C1272D`) labelled **Arus lalu lintas TomTom · live**. Turning the Lalin layer off hides it; without a key nothing is requested and the labelled estimate remains.
+- **Monitor integration** — `getMonitorSnapshot` merges TomTom alerts with Waze/PetaBencana/news, and `sources.tomtom` reports `not-configured` / `active` / `error` with message and last fetch time. The monitor adds the **Feed lalu lintas TomTom** source row (with `© TomTom` attribution and fetch time when configured), a `tomtom` option in the source filter, and includes TomTom in the disclaimer. A failed refresh keeps the estimate, reports "Gagal dimuat", and retains the last good alerts.
+- **Configuration** — optional server-only `TOMTOM_API_KEY` (never `NEXT_PUBLIC_`) in `.env.local` and deployment environment variables; free key from https://developer.tomtom.com/. TomTom recommends its newer Orbis v2 API for new integrations, but v5/v4 remain documented and are used here.
+
 ### Not included (out of documented scope)
 
 - Live tracking inside Gojek, Grab, inDrive, or SMDrives — those platforms are excluded from live tracking and appear only in route search and app handoff; in-app chat; payments; production database; email verification/password reset.
 - Official operator live GPS / GTFS-RT feeds — no free official real-time vehicle feed was available for KRL, MRT, LRT, TransJakarta, Transjabodetabek, or JakLingko, so public-transport positions are schedule-based estimates from public GTFS timetables, not live GPS. An official adapter can be added later behind the existing vehicle snapshot interface.
-- Official Waze/Google incident partner API credentials — automatic alerts require your own `WAZE_FEED_URL` (and token if needed); without it the feed reports "Belum dikonfigurasi" honestly.
+- Official Waze/Google/TomTom credentials — Waze alerts require your own `WAZE_FEED_URL` (and token if needed), and live TomTom incidents/flow tiles require your own free `TOMTOM_API_KEY`. Without them the feeds report "Belum dikonfigurasi" honestly. No unofficial endpoint is scraped.
 
 ## Quick start
 
@@ -126,6 +134,7 @@ cp .env.example .env.local
 - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` — optional. Enables Google Maps for route maps and the monitor map's traffic layer. A Google Cloud billing account and referrer-restricted browser key are required; Google's free monthly usage tier applies. When empty, route maps and `/` use MapLibre + OpenFreeMap with RuteKita Soft (free, no key).
 - `WAZE_FEED_URL` — optional. Waze for Cities feed URL. Alerts feed the monitor, and jam lines are drawn on our own route map. Empty shows the feed as "Belum dikonfigurasi".
 - `WAZE_FEED_TOKEN` — optional Bearer token sent with `WAZE_FEED_URL` requests.
+- `TOMTOM_API_KEY` — optional but recommended for live road data. Server-only free-tier TomTom Traffic key ("Start building" plan, no credit card: 2,500 non-tile requests/day and 50,000 tile requests/day). Enables Jabodetabek incidents and `relative0` flow tiles on the live map; empty keeps TomTom off and the labelled corridor estimate on. Never prefix with `NEXT_PUBLIC_`.
 - `SOCIAL_X_ACCOUNTS` — optional. Comma-separated `handle: Label` pairs for the official X panel (defaults to six verified Jakarta traffic/transport accounts).
 - `AUTH_SECRET` — secret used to sign the session cookie. Set a long random value for deployments. If empty, a random 32-byte secret is generated once and stored at `.data/auth-secret` (mode `0600`) so local sessions survive restarts.
 - `RUTEKITA_DATA_FILE` — overrides the JSON store path (default `.data/rutekita-store.json`). Useful for isolating tests.
@@ -147,7 +156,7 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 | `npm run start` | Start the production server |
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run sync:transit` | Rebuild `src/lib/transit/schedule-snapshot.json` from public GTFS feeds (cached under `.cache/transit-gtfs`) |
-| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, co-ride, monitor, GTFS schedule network/style) |
+| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, co-ride, monitor, TomTom feed/tile proxy, GTFS schedule network/style) |
 | `npm run test:e2e` | Playwright browser tests using installed Google Chrome (starts dev server on port 3100) |
 | `postinstall` | Copies the installed MapLibre worker to `public/maplibre-gl-worker.mjs` |
 
@@ -173,6 +182,7 @@ src/
     api/monitor/reports/route.ts     POST create community report (auth)
     api/monitor/reports/[id]/route.ts PATCH resolve report (owner)
     api/traffic/waze/route.ts        GET Waze for Cities jam lines for our own map
+    api/traffic/tomtom/[z]/[x]/[y]/route.ts  GET TomTom flow tile proxy (server-side key, validated XYZ)
     layout.tsx, globals.css          Fonts, theme tokens, base styles, soft badge/marker styles
   components/
     CommuterApp.tsx                  Client orchestration, fetch lifecycle, selection, sorting
@@ -200,6 +210,7 @@ src/
     server/geocode.ts                Photon + Nominatim place search, bounds, dedupe, relevance ranking, cache
     server/nominatim.ts              Nominatim client (addressdetails + namedetails, throttled, cached)
     server/wazeTraffic.ts            Waze for Cities jam parsing, Jabodetabek filter, cache
+    server/tomtomTraffic.ts          TomTom incidents parsing, Jabodetabek filter, cache, flow tile URLs
     server/roadRouting.ts            OSRM + Valhalla road routing, polyline decoding, cache
     address/indonesian.ts            Indonesian address parsing (jalan, nomor, RT/RW, kelurahan, kecamatan, kode pos)
     server/scheduled.ts              Scheduled trip validation and store mutations
@@ -233,11 +244,13 @@ tests/
   wazeTraffic.test.ts                Waze jam parsing (raw + GeoJSON), caps, cache, honest statuses
   mapGeometry.test.ts                Route shadow grouping, path helpers, badge placement, fit padding
   monitorRoads.test.ts               Waze jam colours/GeoJSON, payload normalisation, honest traffic labels
+  tomtomTraffic.test.ts              TomTom incident mapping, tile URLs/proxy, cache/errors, snapshot + legend
 e2e/
   pass1.spec.ts, hardening.spec.ts   Pass 1 browser flows (desktop + mobile)
   pass2.spec.ts                      Handoff + badges flows (desktop + mobile)
   pass3.spec.ts                      Two-browser auth/co-ride privacy lifecycle + gate
   pass4.spec.ts                      Live soft map landing, vehicles/layers, offline fallback, mobile nav
+  pass10.spec.ts, pass11.spec.ts     PetaBencana/news/X panel; TomTom unconfigured + active feed/legend/tile proxy
 ```
 
 ### Search API
@@ -304,11 +317,11 @@ Privacy: browse `posts` never include own posts or past/non-open/full posts; `ex
 
 | Endpoint | Request | Behavior / errors |
 | --- | --- | --- |
-| `GET /api/monitor` | session optional | `200 { snapshot }` with active unexpired reports, automatic alerts from Waze (if configured), PetaBencana.id, and news RSS, source statuses (`googleTrafficLayer`, `wazeFeed`, `petabencana`, `news`, and the legacy `wazeEmbed` flag kept from Pass 4 — no embed is rendered any more), `generatedAt`, `refreshAfterSeconds`, and disclaimer. |
+| `GET /api/monitor` | session optional | `200 { snapshot }` with active unexpired reports, automatic alerts from Waze (if configured), TomTom Traffic (if configured), PetaBencana.id, and news RSS, source statuses (`googleTrafficLayer`, `wazeFeed`, `tomtom`, `petabencana`, `news`, and the legacy `wazeEmbed` flag kept from Pass 4 — no embed is rendered any more), `generatedAt`, `refreshAfterSeconds`, and disclaimer. |
 | `POST /api/monitor/reports` | signed-in; `{ type, severity, locationId, landmark?, description }` | `201 { report }`. Errors: `401 UNAUTHENTICATED`, `400 VALIDATION_ERROR` (`INVALID_TYPE`, `INVALID_SEVERITY`, `INVALID_LOCATION`, `INVALID_LANDMARK`, `INVALID_DESCRIPTION`), `409 DUPLICATE_REPORT`, `409 TOO_MANY_REPORTS`. |
 | `PATCH /api/monitor/reports/:id` | owner session; `{ action: "resolve" }` | `200 { report }`. Errors: `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `400 INVALID_ACTION`, `404 REPORT_NOT_FOUND`, `409 REPORT_ALREADY_RESOLVED`. |
 
-Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older than 7 days are pruned on mutation. Public reports include the reporter's name only — never email. Waze alerts are filtered to lat `-7.0..-5.9`, lng `106.25..107.55` and cached 120s on success / 30s on error.
+Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older than 7 days are pruned on mutation. Public reports include the reporter's name only — never email. Waze and TomTom alerts are filtered to lat `-7.0..-5.9`, lng `106.25..107.55` and cached 120s on success / 30s on error. TomTom flow tiles are served only through `GET /api/traffic/tomtom/[z]/[x]/[y]` (see Pass 11).
 
 ### Monitor map sources
 
@@ -316,7 +329,8 @@ Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older
 | --- | --- | --- |
 | MapLibre GL JS + OpenFreeMap (RuteKita Soft style) | Free, keyless | Yes for the main landing map tab |
 | GTFS Schedule transit estimates (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) | Built in from public feeds; no key | Always on; labelled as schedule estimates, not live GPS |
-| Estimated road traffic corridors | Built in heuristic | Always on; labelled as estimates, not sensors |
+| Estimated road traffic corridors | Built in heuristic | Always available; labelled as estimates, not sensors. Hidden and replaced by live TomTom flow tiles while TomTom is active |
+| TomTom Traffic (incidents + `relative0` flow tiles) | Free tier server key (`TOMTOM_API_KEY`), 2,500 non-tile + 50,000 tile requests/day | Off until the key is set; live incidents (150 cap) and flow tiles proxied via `/api/traffic/tomtom/:z/:x/:y`; legend swaps to the live TomTom row; attribution **© TomTom**; no scraping |
 | Waze for Cities feed (alerts + jam lines) | Partner-issued URL/token | Off until `WAZE_FEED_URL` is set; alerts feed the monitor and jam lines are drawn on our own map. Waze itself opens in a new tab via **Buka Waze** (never embedded) |
 | PetaBencana.id reports | Free, keyless | Always on; Jabodetabek citizen reports from the last 6 h, with reported point and time. Attribution: PetaBencana.id (CC BY-NC 4.0 / CC BY 4.0) |
 | News RSS incident alerts (Detik, CNN Indonesia, Antara, Tribun Jakarta, Warta Kota, CNBC Indonesia) | Free public RSS | Always on; headline keyword classification, approximate location marked "Lokasi perkiraan", links back to the outlet |
@@ -328,15 +342,17 @@ Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older
 
 - Road distance, duration, and geometry come from OSRM (or Valhalla) when a routing service answers; otherwise the engine falls back to haversine × 1.28 with 22 km/h car and 27 km/h motorcycle speeds plus access time.
 - Weekday peaks: 06:30–09:30 and 16:00–19:30 WIB. Off-peak traffic multiplier stays near 1.0–1.12; peak car multiplier starts at 1.28–1.30 and rises with distance and cross-region travel.
-- Ride-hailing fares, congestion multipliers, and walk/feeder access remain deterministic heuristics — not live operator quotes or live traffic. Transit times and stops come from the GTFS schedule snapshot. The response and UI label each source honestly.
+- Ride-hailing fares, congestion multipliers, and walk/feeder access remain deterministic heuristics — not live operator quotes or live traffic. When TomTom Traffic is active, the map's flow layer is live TomTom data (© TomTom) rather than a RuteKita estimate; incident cards carry TomTom's reported time and delay. Transit times and stops come from the GTFS schedule snapshot. The response and UI label each source honestly.
 - Handoff app schemes are best-effort app-opening links with a prefill query; provider apps may ignore unknown parameters or change schemes. The copy fallback and official web links cover cases where the app does not open.
 
 ## Verification
 
 - `npm run typecheck` — clean
-- `npm test` — 202/202 passing across 13 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/co-ride/privacy/concurrency, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, and Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config). No test touches the network: every remote call is injected or stubbed.
+- `npm test` — 223/223 passing across 14 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/co-ride/privacy/concurrency, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config, and Pass 11 TomTom incident mapping/filter/cap, split-bbox coverage/merge/dedupe, tile URL validation, cached fetch/error/stale behavior, snapshot merge, legend swap, and tile proxy route). No test touches the network: every remote call is injected or stubbed.
 - `npm run build` — production build succeeds (all routes dynamic because the root layout resolves the session for the guest/account split)
-- `npm run test:e2e` — 25/25 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 + 4 Pass 4 live soft map landing, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow)
+- `npm run test:e2e` — 27/27 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 + 4 Pass 4 live soft map landing, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow + 2 Pass 11 TomTom unconfigured state and mocked active feed/legend/tile proxy flows)
+
+Pass 11 was verified with 21 unit tests and Playwright in Google Chrome at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). With `TOMTOM_API_KEY` unset, the real server reported **Belum dikonfigurasi**, kept the estimate legend, offered the TomTom source-filter option, produced no TomTom alert cards or markers, and made zero `/api/traffic/tomtom/` tile requests. With a mocked active snapshot and PNG tile route, the source row showed **Aktif**, `© TomTom`, and the fetch time; the legend swapped to **Arus lalu lintas TomTom · live** (`data-live="true"`) with no estimate row; the TomTom alert card/marker and source filter worked; and the map fetched tiles only through `/api/traffic/tomtom/:z/:x/:y`, never `api.tomtom.com`, with zero console/page errors and zero horizontal overflow. The live TomTom endpoints were also exercised with a real free-tier key supplied via `.env.local` (not committed): both split bboxes returned HTTP 200 (999 raw incidents merged and capped to the newest 150), and the `relative0` flow tile returned a 200 PNG through the real API. No `TOMTOM_API_KEY` is stored in the repository; add a free key locally and on Vercel to activate it.
 
 Pass 10 was exercised in Chrome against the production build at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3) with live feeds: 3 PetaBencana.id citizen reports (with photos) and 18–25 news incident alerts from 5/6 outlets (one outlet rate-limited on some pulls and reported honestly as "… gagal") rendered as cards and map markers with source chip, place, relative time + `HH:MM WIB`, and headline/outlet links; source filters isolated PetaBencana (3), Berita (18), Waze (0, unconfigured), and Semua (21). The official X panel listed six accounts, requested nothing from X until **Muat feed @TMCPoldaMetro** was pressed, then mounted the official embed iframe and showed **Feed dimuat** with the direct `x.com` link visible; X's own embed endpoint answered `429` in headless Chrome, a third-party banner also shown in the console, while the app itself produced zero page errors. Zero horizontal overflow on both viewports (the mobile screenshot shows the sources and social panels wrapping cleanly).
 

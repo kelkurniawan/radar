@@ -335,6 +335,9 @@ export const WAZE_CHECKING_LABEL = "Kemacetan Waze · memeriksa feed";
 export const WAZE_NOT_ACTIVE_LABEL = "Kemacetan Waze belum aktif";
 export const WAZE_ERROR_LABEL = "Kemacetan Waze gagal dimuat";
 export const ESTIMATE_SOURCE_LABEL = "Estimasi kemacetan RuteKita · bukan sensor";
+/** TomTom relative0 flow palette, green (free flow) to red (closed/congested). */
+export const TOMTOM_FLOW_COLORS = ["#2EAB30", "#F1BF40", "#F18237", "#E70704", "#C1272D"] as const;
+export const TOMTOM_SOURCE_LABEL = "Arus lalu lintas TomTom · live";
 
 const WAZE_STATUSES: readonly WazeTrafficStatus[] = ["not-configured", "active", "error"];
 
@@ -445,7 +448,7 @@ export function parseWazeTrafficResponse(payload: unknown): WazeTrafficResponse 
 }
 
 export interface TrafficLegendRow {
-  key: "waze" | "estimate";
+  key: "waze" | "tomtom" | "estimate";
   label: string;
   colors: readonly string[];
   live: boolean;
@@ -455,6 +458,8 @@ export interface WazeLegendInput {
   response: WazeTrafficResponse | null;
   /** The last refresh failed; a previously fetched feed is kept but must not read as live. */
   failed: boolean;
+  /** True when live TomTom flow tiles are drawn and the heuristic corridors are hidden. */
+  tomtomActive?: boolean;
 }
 
 export function wazeLegendLabel({ response, failed }: WazeLegendInput): string {
@@ -465,22 +470,32 @@ export function wazeLegendLabel({ response, failed }: WazeLegendInput): string {
 }
 
 export function trafficLegendRows(input: WazeLegendInput): TrafficLegendRow[] {
-  const { response, failed } = input;
+  const { response, failed, tomtomActive = false } = input;
   const drawn = response?.status === "active";
-  return [
+  const rows: TrafficLegendRow[] = [
     {
       key: "waze",
       label: wazeLegendLabel(input),
       colors: drawn ? WAZE_JAM_COLORS : [],
       live: drawn && !failed,
     },
-    {
+  ];
+  if (tomtomActive) {
+    rows.push({
+      key: "tomtom",
+      label: TOMTOM_SOURCE_LABEL,
+      colors: TOMTOM_FLOW_COLORS,
+      live: true,
+    });
+  } else {
+    rows.push({
       key: "estimate",
       label: ESTIMATE_SOURCE_LABEL,
       colors: [TRAFFIC_COLORS.low, TRAFFIC_COLORS.medium, TRAFFIC_COLORS.high],
       live: false,
-    },
-  ];
+    });
+  }
+  return rows;
 }
 
 /* -------------------------------------------------------------------------- */

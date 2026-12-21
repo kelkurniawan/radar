@@ -46,6 +46,7 @@ export interface MonitorMapPanelProps {
   onSelectVehicle?: (id: string | null) => void;
   layers?: SoftLayerVisibility;
   onToggleLayer?: (key: keyof SoftLayerVisibility) => void;
+  tomtomActive?: boolean;
 }
 
 export function MonitorMapPanel({
@@ -58,6 +59,7 @@ export function MonitorMapPanel({
   onSelectVehicle,
   layers = DEFAULT_SOFT_LAYERS,
   onToggleLayer,
+  tomtomActive = false,
 }: MonitorMapPanelProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim();
 
@@ -214,6 +216,7 @@ export function MonitorMapPanel({
               selectedVehicleId={selectedVehicleId}
               onSelectVehicle={onSelectVehicle}
               layers={layers}
+              tomtomActive={tomtomActive}
               clockMs={nowMs}
             />
           </MonitorErrorBoundary>

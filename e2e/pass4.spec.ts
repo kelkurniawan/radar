@@ -235,6 +235,13 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
           count: 2,
           message: "Feed Waze aktif — 2 peringatan dalam area Jabodetabek.",
         },
+        tomtom: {
+          status: "not-configured",
+          configured: false,
+          lastFetchedAt: null,
+          count: 0,
+          message: "Feed lalu lintas TomTom belum dikonfigurasi.",
+        },
       },
       generatedAt,
       refreshAfterSeconds: 30,

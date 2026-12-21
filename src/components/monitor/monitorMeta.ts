@@ -32,12 +32,14 @@ export const SEVERITY_LABELS: Record<MonitorSeverity, string> = {
 export const SOURCE_LABELS: Record<MonitorSourceId, string> = {
   manual: "Komunitas",
   "waze-feed": "Waze otomatis",
+  tomtom: "TomTom otomatis",
   petabencana: "PetaBencana",
   news: "Berita",
 };
 
 export const ALERT_KIND_LABELS: Record<MonitorAutoAlertSource, string> = {
   "waze-feed": "Otomatis",
+  tomtom: "Otomatis",
   petabencana: "Laporan warga",
   news: "Berita",
 };
