@@ -68,7 +68,7 @@ export function SignUpForm({ nextParam }: SignUpFormProps) {
         setPending(false);
         return;
       }
-      const destination = safeNextPath(nextParam, "/");
+      const destination = safeNextPath(nextParam, "/onboarding");
       router.replace(destination);
       router.refresh();
       setPending(false);

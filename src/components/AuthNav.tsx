@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, MapPin } from "lucide-react";
 import type { PublicUser } from "@/types/auth";
 
 const linkClass =
@@ -52,6 +52,15 @@ export function AuthNav({ user }: { user: PublicUser | null }) {
         <span className="size-1.5 shrink-0 rounded-full bg-moss" aria-hidden="true" />
         <span className="truncate">{user.name}</span>
       </span>
+      <Link
+        href="/onboarding"
+        data-testid="nav-personalize"
+        title="Lokasi & peringatan"
+        className={`${linkClass} gap-1`}
+      >
+        <MapPin className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+        <span className="sr-only">Lokasi & peringatan</span>
+      </Link>
       <button
         type="button"
         data-testid="signout-button"

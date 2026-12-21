@@ -361,18 +361,18 @@ describe("getTomtomTraffic", () => {
 });
 
 describe("TomTom traffic legend row", () => {
-  it("replaces the heuristic estimate row with the live TomTom row while active", () => {
-    const rows = trafficLegendRows({ response: null, failed: false, tomtomActive: true });
-    expect(rows.map((row) => row.key)).toEqual(["waze", "tomtom", "incident"]);
-    const tomtom = rows[1];
+  it("shows only the feeds that are actually drawn", () => {
+    const rows = trafficLegendRows({ tomtomActive: true });
+    expect(rows.map((row) => row.key)).toEqual(["tomtom", "incident"]);
+    const tomtom = rows[0];
     expect(tomtom.label).toBe(TOMTOM_SOURCE_LABEL);
     expect(tomtom.live).toBe(true);
     expect(tomtom.colors).toEqual([...TOMTOM_FLOW_COLORS]);
     expect(rows.some((row) => row.key === "estimate")).toBe(false);
-    expect(rows[2].label).toBe("Ruas macet terdampak");
+    expect(rows[1].label).toBe("Ruas macet terdampak");
 
-    const fallback = trafficLegendRows({ response: null, failed: false, tomtomActive: false });
-    expect(fallback.map((row) => row.key)).toEqual(["waze", "estimate"]);
+    const fallback = trafficLegendRows({ tomtomActive: false });
+    expect(fallback.map((row) => row.key)).toEqual(["estimate"]);
   });
 });
 

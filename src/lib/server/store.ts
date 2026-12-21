@@ -9,7 +9,16 @@ export interface StoredUser {
   email: string;
   passwordHash: string;
   homeArea: string;
+  home?: StoredProfilePlace | null;
+  work?: StoredProfilePlace | null;
+  alertRadiusKm?: number;
   createdAt: string;
+}
+
+export interface StoredProfilePlace {
+  label: string;
+  lat: number;
+  lng: number;
 }
 
 export type StoredMonitorReportStatus = "active" | "resolved";
@@ -168,11 +177,35 @@ function parseStore(raw: string): StoreData {
     if (typeof trip.notifiedAt !== "string") trip.notifiedAt = null;
   }
   // Unknown top-level keys from older store files (for example removed feature collections) are ignored.
+  const users = (parsed.users as Array<Record<string, unknown>>).map((user) => {
+    const home = parseStoredPlace(user.home);
+    const work = parseStoredPlace(user.work);
+    const radius = user.alertRadiusKm;
+    return {
+      ...(user as unknown as StoredUser),
+      home,
+      work,
+      alertRadiusKm:
+        typeof radius === "number" && Number.isFinite(radius) && radius >= 1 && radius <= 25
+          ? Math.round(radius)
+          : 5,
+    } satisfies StoredUser;
+  });
   return {
-    users: parsed.users as StoredUser[],
+    users,
     monitorReports: rawMonitorReports as StoredMonitorReport[],
     scheduledTrips: rawScheduledTrips as StoredScheduledTrip[],
   };
+}
+
+function parseStoredPlace(raw: unknown): StoredProfilePlace | null {
+  if (raw === null || raw === undefined) return null;
+  if (!isRecord(raw)) return null;
+  const { label, lat, lng } = raw;
+  if (typeof label !== "string" || label.trim().length === 0 || label.length > 120) return null;
+  if (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
+  if (typeof lng !== "number" || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
+  return { label: label.trim(), lat, lng };
 }
 
 /** Reads the store from disk. A missing file is an empty store; a corrupt file throws. */

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const user = await getCurrentUserFromCookies();
+  const user = await getCurrentUserFromCookies({ allowSessionFallback: true });
   let initialSnapshot: MonitorSnapshot | null = null;
   try {
     initialSnapshot = await getMonitorSnapshot(user?.id ?? null);

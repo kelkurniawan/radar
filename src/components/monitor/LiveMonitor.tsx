@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Info,
   LoaderCircle,
+  LocateFixed,
   MapPin,
   Plus,
   RefreshCw,
@@ -31,6 +32,7 @@ import {
   subscribeToScheduledChanges,
 } from "@/lib/client/scheduled";
 import { formatClockWib, formatDateWib } from "@/lib/format";
+import { formatDistanceKm, nearestKm, type GeoPoint } from "@/lib/geo/distance";
 import {
   formatDepartureWib,
   formatReminderLead,
@@ -119,6 +121,10 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [nearbyOnly, setNearbyOnly] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [livePosition, setLivePosition] = useState<GeoPoint | null>(null);
+  const [nearbyNotice, setNearbyNotice] = useState<string | null>(null);
   const [visibleAlerts, setVisibleAlerts] = useState(ALERT_PAGE_SIZE);
   const [trips, setTrips] = useState<ScheduledTripView[]>([]);
   const [tripsReady, setTripsReady] = useState(false);
@@ -225,23 +231,94 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
     return snapshot ? new Date(snapshot.generatedAt).getTime() : 0;
   }, [clockMs, snapshot]);
 
+  const alertRadiusKm = user?.alertRadiusKm ?? 5;
+  const savedPlaces = useMemo<GeoPoint[]>(() => {
+    const places: GeoPoint[] = [];
+    if (user?.home) places.push({ lat: user.home.lat, lng: user.home.lng });
+    if (user?.work) places.push({ lat: user.work.lat, lng: user.work.lng });
+    return places;
+  }, [user?.home, user?.work]);
+  const nearbyOrigins = useMemo<GeoPoint[]>(
+    () => (livePosition ? [...savedPlaces, livePosition] : savedPlaces),
+    [savedPlaces, livePosition],
+  );
+  const nearbyActive = nearbyOnly && nearbyOrigins.length > 0;
+  const nearbyOriginLabel = livePosition
+    ? "lokasimu sekarang"
+    : user?.home && user?.work
+      ? "rumah dan kantor"
+      : user?.home
+        ? "rumah"
+        : user?.work
+          ? "kantor"
+          : "";
+
+  const nearbyAlertDistance = useCallback(
+    (alert: Pick<MonitorAutoAlert, "lat" | "lng">): number | null => {
+      if (!nearbyActive) return null;
+      const km = nearestKm({ lat: alert.lat, lng: alert.lng }, nearbyOrigins);
+      return km !== null && km <= alertRadiusKm ? km : null;
+    },
+    [nearbyActive, nearbyOrigins, alertRadiusKm],
+  );
+
+  const handleNearbyToggle = useCallback(() => {
+    if (nearbyOnly) {
+      setNearbyOnly(false);
+      setNearbyNotice(null);
+      return;
+    }
+    setNearbyNotice(null);
+    setNearbyOnly(true);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      if (savedPlaces.length === 0) {
+        setNearbyNotice("Perangkat ini tidak mendukung lokasi. Atur rumah atau kantor dulu.");
+      }
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLivePosition({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        if (savedPlaces.length === 0) {
+          setNearbyOnly(false);
+          setNearbyNotice(
+            "Izin lokasi ditolak. Atur rumah atau kantor agar RADAR tetap bisa menampilkan kondisi sekitar.",
+          );
+        } else {
+          setNearbyNotice("Izin lokasi ditolak, jadi RADAR memakai lokasi rumah dan kantor.");
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 },
+    );
+  }, [nearbyOnly, savedPlaces.length]);
+
   const filteredReports = useMemo(() => {
     if (!snapshot || (sourceFilter !== "all" && sourceFilter !== "manual")) return [];
-    return snapshot.reports.filter((report) => typeFilter === "all" || report.type === typeFilter);
-  }, [snapshot, sourceFilter, typeFilter]);
+    return snapshot.reports.filter(
+      (report) =>
+        (typeFilter === "all" || report.type === typeFilter) &&
+        (!nearbyActive || nearbyAlertDistance(report) !== null),
+    );
+  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance]);
 
   const filteredAlerts = useMemo(() => {
     if (!snapshot || sourceFilter === "manual") return [];
     return snapshot.autoAlerts.filter(
       (alert) =>
         (sourceFilter === "all" || alert.source === sourceFilter) &&
-        (typeFilter === "all" || alert.type === typeFilter),
+        (typeFilter === "all" || alert.type === typeFilter) &&
+        (!nearbyActive || nearbyAlertDistance(alert) !== null),
     );
-  }, [snapshot, sourceFilter, typeFilter]);
+  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance]);
 
   useEffect(() => {
     setVisibleAlerts(ALERT_PAGE_SIZE);
-  }, [tab, sourceFilter, typeFilter]);
+  }, [tab, sourceFilter, typeFilter, nearbyOnly]);
 
   const pagedAlerts = filteredAlerts.slice(0, visibleAlerts);
   const remainingAlerts = Math.max(0, filteredAlerts.length - pagedAlerts.length);
@@ -477,6 +554,58 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           ))}
         </select>
       </label>
+      <div className="col-span-2 flex flex-col gap-1.5">
+        <button
+          type="button"
+          data-testid="monitor-nearby-toggle"
+          aria-pressed={nearbyActive}
+          onClick={handleNearbyToggle}
+          className={[
+            "flex min-h-11 w-full items-center justify-between gap-2 rounded-[14px] border px-3 text-left transition-colors duration-150",
+            nearbyActive
+              ? "border-moss/50 bg-mint/60 text-forest"
+              : "border-line bg-card text-ink hover:bg-sand/70",
+          ].join(" ")}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {locating ? (
+              <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" strokeWidth={2.3} aria-hidden="true" />
+            ) : (
+              <LocateFixed className="size-4 shrink-0 text-moss" strokeWidth={2.3} aria-hidden="true" />
+            )}
+            <span className="min-w-0">
+              <span className="block text-[12.5px] font-bold">
+                {locating ? "Mencari lokasimu…" : "Sekitar saya"}
+              </span>
+              <span className="block truncate text-[10.5px] font-medium text-ink/60">
+                {nearbyActive
+                  ? `±${alertRadiusKm} km dari ${nearbyOriginLabel || "lokasimu"}`
+                  : user?.home || user?.work
+                    ? "Hanya tampilkan yang dekat rumah atau kantor"
+                    : "Aktifkan lokasi atau atur rumah dan kantor"}
+              </span>
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className={`h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${nearbyActive ? "bg-forest" : "bg-line"}`}
+          >
+            <span
+              className={`block size-4 rounded-full bg-card transition-transform ${nearbyActive ? "translate-x-4" : ""}`}
+            />
+          </span>
+        </button>
+        {nearbyNotice ? (
+          <p data-testid="monitor-nearby-notice" className="px-1 text-[10.5px] font-medium text-ink/65">
+            {nearbyNotice}{" "}
+            {nearbyOrigins.length === 0 ? (
+              <Link href="/onboarding" className="font-bold text-forest underline underline-offset-2">
+                Atur lokasi
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 
@@ -500,6 +629,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       nowMs={nowMs}
       selected={selectedId === report.id}
       resolving={resolvingId === report.id}
+      nearbyKm={nearbyAlertDistance(report)}
       onSelect={() => selectIncidentFromMap(report.id)}
       onResolve={() => void handleResolve(report.id)}
     />
@@ -511,6 +641,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       alert={alert}
       nowMs={nowMs}
       selected={selectedId === alert.id}
+      nearbyKm={nearbyAlertDistance(alert)}
       onSelect={() => selectIncidentFromMap(alert.id)}
     />
   ));
@@ -589,6 +720,37 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           </Link>{" "}
           untuk menyinkronkan jadwal antar perangkat.
         </p>
+      ) : null}
+      {user && (!user.home || !user.work) ? (
+        <Link
+          href="/onboarding"
+          data-testid="monitor-personalize-card"
+          className="flex items-start gap-2.5 rounded-[16px] border border-moss/30 bg-mint/40 px-3.5 py-3 transition-colors duration-150 hover:bg-mint/60"
+        >
+          <BellRing className="mt-0.5 size-4 shrink-0 text-forest" strokeWidth={2.3} aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] font-extrabold text-ink">
+              Peringatan 5 km dari rumah dan kantor
+            </span>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-ink/70">
+              Atur lokasi pentingmu agar RADAR mengabari macet, kecelakaan, atau banjir yang benar-benar
+              berdampak padamu.
+            </span>
+          </span>
+          <ArrowRight className="mt-1 size-4 shrink-0 text-forest" strokeWidth={2.4} aria-hidden="true" />
+        </Link>
+      ) : user ? (
+        <Link
+          href="/onboarding"
+          className="flex items-center justify-between gap-2 rounded-[12px] border border-line/80 bg-card px-3 py-2 text-[11px] font-medium text-ink/70 transition-colors hover:bg-sand/60"
+        >
+          <span className="min-w-0 truncate">
+            <span className="font-bold text-ink">Lokasi peringatan</span>
+            {" · "}
+            {[user.home?.label, user.work?.label].filter(Boolean).join(" + ")} · ±{user.alertRadiusKm ?? 5} km
+          </span>
+          <span className="shrink-0 font-bold text-forest">Atur</span>
+        </Link>
       ) : null}
       {!tripsReady ? (
         <p className="flex items-center gap-2 rounded-[16px] border border-line bg-card px-4 py-3 text-[12.5px] font-medium text-muted">
@@ -989,11 +1151,24 @@ interface ReportCardProps {
   nowMs: number;
   selected: boolean;
   resolving: boolean;
+  nearbyKm?: number | null;
   onSelect: () => void;
   onResolve: () => void;
 }
 
-function ReportCard({ report, nowMs, selected, resolving, onSelect, onResolve }: ReportCardProps) {
+function NearbyChip({ km }: { km: number }) {
+  return (
+    <span
+      data-testid="alert-nearby-chip"
+      className="inline-flex h-6 items-center gap-1 rounded-full border border-moss/40 bg-mint/70 px-2 text-[10.5px] font-bold text-forest"
+    >
+      <LocateFixed className="size-3" strokeWidth={2.6} aria-hidden="true" />
+      {formatDistanceKm(km)}
+    </span>
+  );
+}
+
+function ReportCard({ report, nowMs, selected, resolving, nearbyKm, onSelect, onResolve }: ReportCardProps) {
   return (
     <article
       data-testid="monitor-alert-card"
@@ -1009,6 +1184,7 @@ function ReportCard({ report, nowMs, selected, resolving, onSelect, onResolve }:
         <span className="inline-flex h-6 items-center rounded-full border border-line bg-sand px-2 text-[10.5px] font-bold text-ink/70">
           Komunitas
         </span>
+        {typeof nearbyKm === "number" ? <NearbyChip km={nearbyKm} /> : null}
       </div>
       <button type="button" onClick={onSelect} className={`mt-1.5 ${CARD_LOCATION_BUTTON_CLASS}`}>
         <MapPin className="mt-1 size-4 shrink-0 text-moss" strokeWidth={2.3} aria-hidden="true" />
@@ -1052,6 +1228,7 @@ interface AutoAlertCardProps {
   alert: MonitorAutoAlert;
   nowMs: number;
   selected: boolean;
+  nearbyKm?: number | null;
   onSelect: () => void;
 }
 
@@ -1190,7 +1367,7 @@ function ReminderCard({ trip, nowMs }: { trip: ScheduledTripView; nowMs: number 
   );
 }
 
-function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps) {
+function AutoAlertCard({ alert, nowMs, selected, nearbyKm, onSelect }: AutoAlertCardProps) {
   const [imageBroken, setImageBroken] = useState(false);
   const place = alert.street || alert.city || "Jabodetabek";
   const subtitle =
@@ -1252,6 +1429,7 @@ function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps)
             Lokasi perkiraan
           </span>
         ) : null}
+        {typeof nearbyKm === "number" ? <NearbyChip km={nearbyKm} /> : null}
       </div>
       <button type="button" onClick={onSelect} className={`mt-1.5 ${CARD_LOCATION_BUTTON_CLASS}`}>
         <MapPin className="mt-1 size-4 shrink-0 text-moss" strokeWidth={2.3} aria-hidden="true" />

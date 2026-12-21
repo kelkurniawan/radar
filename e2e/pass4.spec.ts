@@ -84,11 +84,8 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
 
       await ownerPage.getByTestId("map-tab-info").click();
       await expect(ownerPage.getByTestId("monitor-source-schedule")).toContainText("GTFS");
-      await expect(ownerPage.getByTestId("monitor-source-waze-feed")).toHaveAttribute(
-        "data-status",
-        "not-configured",
-      );
-      await expect(ownerPage.getByTestId("monitor-source-waze-feed")).toContainText("Belum dikonfigurasi");
+      await expect(ownerPage.getByTestId("monitor-source-waze-feed")).toHaveCount(0);
+      await expect(ownerPage.getByTestId("monitor-source-google")).toHaveCount(0);
 
       // Signed-out reporting shows the gate inside the report sheet.
       await ownerPage.getByTestId("monitor-report-fab").click();
@@ -309,11 +306,9 @@ test.describe("Pass 4 — live monitor (soft map landing)", () => {
     await expectMapReady(page);
     await page.getByTestId("monitor-refresh").click();
 
-    // 1. Feed status becomes active (Info tab) and both automatic alerts render as cards and soft signs.
+    // 1. Automatic alerts render as cards and soft signs without a provider row in Info.
     await page.getByTestId("map-tab-info").click();
-    await expect(page.getByTestId("monitor-source-waze-feed")).toHaveAttribute("data-status", "active");
-    await expect(page.getByTestId("monitor-source-waze-feed")).toContainText("Aktif");
-    await expect(page.getByTestId("monitor-source-waze-feed")).toContainText("2 peringatan");
+    await expect(page.getByTestId("monitor-source-waze-feed")).toHaveCount(0);
     await page.getByTestId("map-tab-laporan").click();
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(2);
     await expect(page.getByTestId("monitor-marker")).toHaveCount(2);

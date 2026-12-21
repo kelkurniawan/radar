@@ -175,7 +175,16 @@ describe("auth API", () => {
     expect(setCookie).not.toContain("Secure");
 
     const body = (await response.json()) as { user: Record<string, unknown> };
-    expect(Object.keys(body.user).sort()).toEqual(["createdAt", "email", "homeArea", "id", "name"]);
+    expect(Object.keys(body.user).sort()).toEqual([
+      "alertRadiusKm",
+      "createdAt",
+      "email",
+      "home",
+      "homeArea",
+      "id",
+      "name",
+      "work",
+    ]);
     expect(body.user.name).toBe("Rani Pratama");
     expect(body.user.email).toBe("rani.pratama@example.com");
     expect(body.user.homeArea).toBe("Bekasi Barat");
@@ -445,6 +454,9 @@ describe("file-backed store safety", () => {
       email: "",
       homeArea: "Bekasi Barat",
       createdAt: "",
+      home: null,
+      work: null,
+      alertRadiusKm: 5,
     });
 
     const legacy = await createSessionToken("user-456");

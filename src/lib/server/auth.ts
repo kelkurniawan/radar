@@ -104,11 +104,17 @@ export interface SessionPayload {
   exp: number;
   name?: string;
   homeArea?: string;
+  home?: PublicUser["home"];
+  work?: PublicUser["work"];
+  alertRadiusKm?: number;
 }
 
 export interface SessionProfile {
   name: string;
   homeArea: string;
+  home?: PublicUser["home"];
+  work?: PublicUser["work"];
+  alertRadiusKm?: number;
 }
 
 function signPayload(payload: string, secret: string): string {
@@ -127,6 +133,9 @@ export async function createSessionToken(
   if (profile) {
     payload.name = profile.name;
     payload.homeArea = profile.homeArea;
+    if (profile.home) payload.home = profile.home;
+    if (profile.work) payload.work = profile.work;
+    if (typeof profile.alertRadiusKm === "number") payload.alertRadiusKm = profile.alertRadiusKm;
   }
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = signPayload(encoded, await getAuthSecret());
@@ -158,7 +167,7 @@ export async function verifySessionToken(
     return null;
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const { sub, exp, name, homeArea } = parsed as Record<string, unknown>;
+  const { sub, exp, name, homeArea, home, work, alertRadiusKm } = parsed as Record<string, unknown>;
   if (typeof sub !== "string" || sub.length === 0) return null;
   if (typeof exp !== "number" || !Number.isFinite(exp)) return null;
   if (exp * 1000 <= now) return null;
@@ -171,7 +180,28 @@ export async function verifySessionToken(
   ) {
     payload.homeArea = homeArea;
   }
+  const homePlace = parseSessionPlace(home);
+  if (homePlace) payload.home = homePlace;
+  const workPlace = parseSessionPlace(work);
+  if (workPlace) payload.work = workPlace;
+  if (
+    typeof alertRadiusKm === "number" &&
+    Number.isFinite(alertRadiusKm) &&
+    alertRadiusKm >= 1 &&
+    alertRadiusKm <= 25
+  ) {
+    payload.alertRadiusKm = Math.round(alertRadiusKm);
+  }
   return payload;
+}
+
+function parseSessionPlace(raw: unknown): PublicUser["home"] {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { label, lat, lng } = raw as Record<string, unknown>;
+  if (typeof label !== "string" || label.trim().length === 0 || label.length > 120) return null;
+  if (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
+  if (typeof lng !== "number" || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
+  return { label: label.trim(), lat, lng };
 }
 
 export function parseCookieHeader(header: string | null | undefined): Map<string, string> {
@@ -219,12 +249,21 @@ export function serializeClearSessionCookie(request: Request): string {
 }
 
 export async function createSessionCookieHeader(
-  user: Pick<PublicUser, "id" | "name" | "homeArea"> | string,
+  user: Pick<PublicUser, "id" | "name" | "homeArea" | "home" | "work" | "alertRadiusKm"> | string,
   request: Request,
   now: number = Date.now(),
 ): Promise<string> {
   const userId = typeof user === "string" ? user : user.id;
-  const profile = typeof user === "string" ? undefined : { name: user.name, homeArea: user.homeArea };
+  const profile =
+    typeof user === "string"
+      ? undefined
+      : {
+          name: user.name,
+          homeArea: user.homeArea,
+          home: user.home ?? null,
+          work: user.work ?? null,
+          alertRadiusKm: user.alertRadiusKm ?? 5,
+        };
   return serializeSessionCookie(await createSessionToken(userId, now, profile), request);
 }
 
@@ -234,6 +273,9 @@ export function toPublicUser(user: StoredUser): PublicUser {
     name: user.name,
     email: user.email,
     homeArea: user.homeArea,
+    home: user.home ?? null,
+    work: user.work ?? null,
+    alertRadiusKm: user.alertRadiusKm ?? 5,
     createdAt: user.createdAt,
   };
 }
@@ -246,8 +288,18 @@ export function toFallbackPublicUser(payload: SessionPayload): PublicUser | null
     name: payload.name,
     email: "",
     homeArea: payload.homeArea ?? "",
+    home: payload.home ?? null,
+    work: payload.work ?? null,
+    alertRadiusKm: payload.alertRadiusKm ?? 5,
     createdAt: "",
   };
+}
+
+/** Verified session payload without touching the file store. Works on serverless where data may be ephemeral. */
+export async function getSessionPayloadFromRequest(request: Request): Promise<SessionPayload | null> {
+  const token = getSessionTokenFromRequest(request);
+  if (!token) return null;
+  return verifySessionToken(token);
 }
 
 export async function getCurrentUserFromRequest(request: Request): Promise<StoredUser | null> {
@@ -356,4 +408,25 @@ export async function authenticateUser(body: Record<string, unknown>): Promise<P
   const valid = await verifyPassword(passwordRaw, user.passwordHash);
   if (!valid) throw invalidCredentials();
   return toPublicUser(user);
+}
+
+export interface ProfileUpdate {
+  home?: PublicUser["home"];
+  work?: PublicUser["work"];
+  alertRadiusKm?: number;
+}
+
+/** Persists personalisation on the stored user. Returns null when the store has no such user. */
+export async function updateUserProfile(
+  userId: string,
+  update: ProfileUpdate,
+): Promise<StoredUser | null> {
+  return withStoreTransaction((data) => {
+    const user = data.users.find((candidate) => candidate.id === userId);
+    if (!user) return null;
+    if (update.home !== undefined) user.home = update.home;
+    if (update.work !== undefined) user.work = update.work;
+    if (typeof update.alertRadiusKm === "number") user.alertRadiusKm = update.alertRadiusKm;
+    return user;
+  });
 }

@@ -288,10 +288,7 @@ export function MonitorMapLibre({
     };
   }, []);
 
-  const legendRows = useMemo(
-    () => trafficLegendRows({ response: waze, failed: wazeFailed, tomtomActive }),
-    [waze, wazeFailed, tomtomActive],
-  );
+  const legendRows = useMemo(() => trafficLegendRows({ tomtomActive }), [tomtomActive]);
 
   const items = useMemo<MarkerItem[]>(() => {
     const fromReports: MarkerItem[] = reports.map((report) => ({

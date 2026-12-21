@@ -196,24 +196,17 @@ describe("Pass 9 — honest traffic source labels", () => {
 
   it("always labels the corridor layer as a RADAR estimate and never as live", () => {
     for (const input of [
-      { response: null, failed: false },
-      { response: null, failed: true },
-      { response: response(), failed: false },
-      { response: response(), failed: true },
-      { response: response({ status: "not-configured" }), failed: false },
-      { response: response({ status: "error" }), failed: false },
+      {},
+      { tomtomActive: false },
     ]) {
       const rows = trafficLegendRows(input);
-      expect(rows).toHaveLength(2);
-      const [waze, estimate] = rows;
+      expect(rows).toHaveLength(1);
+      const [estimate] = rows;
       expect(estimate.key).toBe("estimate");
       expect(estimate.label).toBe(ESTIMATE_SOURCE_LABEL);
       expect(estimate.label).toBe("Estimasi kemacetan RADAR · bukan sensor");
       expect(estimate.live).toBe(false);
       expect(estimate.colors).toEqual([TRAFFIC_COLORS.low, TRAFFIC_COLORS.medium, TRAFFIC_COLORS.high]);
-      expect(waze.key).toBe("waze");
-      expect(waze.live).toBe(input.response?.status === "active" && !input.failed);
-      expect(waze.colors.length).toBe(input.response?.status === "active" ? 5 : 0);
     }
   });
 });

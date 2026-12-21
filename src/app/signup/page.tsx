@@ -31,7 +31,8 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
             kondisi jalan di peta live dan menyimpan jadwal perjalanan di akun, termasuk menerima
             pengingat. Akun diperlukan untuk aksi yang menulis data, seperti lapor kondisi jalan
             dan simpan jadwal di akun. Tanpa akun, jadwal perjalanan hanya tersimpan di browser
-            ini.
+            ini. Setelah mendaftar, kamu bisa mengatur lokasi penting dan radius peringatan di
+            halaman personalisasi.
           </p>
           <SignUpForm nextParam={nextParam} />
           <p className="mt-5 text-center text-[13px] leading-relaxed text-muted">

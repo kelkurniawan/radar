@@ -448,7 +448,7 @@ export function parseWazeTrafficResponse(payload: unknown): WazeTrafficResponse 
 }
 
 export interface TrafficLegendRow {
-  key: "waze" | "tomtom" | "incident" | "estimate";
+  key: "tomtom" | "incident" | "estimate";
   label: string;
   colors: readonly string[];
   live: boolean;
@@ -469,17 +469,9 @@ export function wazeLegendLabel({ response, failed }: WazeLegendInput): string {
   return failed ? WAZE_STALE_LABEL : WAZE_SOURCE_LABEL;
 }
 
-export function trafficLegendRows(input: WazeLegendInput): TrafficLegendRow[] {
-  const { response, failed, tomtomActive = false } = input;
-  const drawn = response?.status === "active";
-  const rows: TrafficLegendRow[] = [
-    {
-      key: "waze",
-      label: wazeLegendLabel(input),
-      colors: drawn ? WAZE_JAM_COLORS : [],
-      live: drawn && !failed,
-    },
-  ];
+/** Rows for the live legend. Only feeds that are actually drawn get a row. */
+export function trafficLegendRows({ tomtomActive = false }: { tomtomActive?: boolean }): TrafficLegendRow[] {
+  const rows: TrafficLegendRow[] = [];
   if (tomtomActive) {
     rows.push({
       key: "tomtom",
