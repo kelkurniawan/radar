@@ -94,7 +94,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
           city: "",
           street: "Jl. MH Thamrin → Jl. Medan Merdeka",
           description:
-            "Data lalu lintas mencatat kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka. Estimasi tundaan 10 menit.",
+            "Data lalu lintas mencatat kecelakaan: Jl. MH Thamrin → Jl. Medan Merdeka. Estimasi tundaan 10 menit.",
           sourceLabel: "TomTom Traffic",
           occurredAt: iso(5),
         },

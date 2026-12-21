@@ -76,7 +76,7 @@ describe("parseTomtomIncidents", () => {
       lng: 106.8229,
       city: "",
       street: "Jl. MH Thamrin → Jl. Medan Merdeka",
-      description: "Data lalu lintas mencatat kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka.",
+      description: "Data lalu lintas mencatat kecelakaan: Jl. MH Thamrin → Jl. Medan Merdeka.",
       occurredAt: "2026-12-16T01:55:00.000Z",
       roadFrom: "Jl. MH Thamrin",
       roadTo: "Jl. Medan Merdeka",

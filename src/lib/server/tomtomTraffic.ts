@@ -263,7 +263,7 @@ export function parseTomtomIncidents(payload: unknown, now: Date = new Date()): 
       lng,
       city: "",
       street,
-      description: `Data lalu lintas mencatat ${TYPE_DESCRIPTION_LABEL[type]} di ${street}.${delayNote}`,
+      description: `Data lalu lintas mencatat ${TYPE_DESCRIPTION_LABEL[type]}: ${street}.${delayNote}`,
       sourceLabel: "TomTom Traffic",
       occurredAt: firstIso([properties.lastReportTime, properties.startTime], now),
       ...(fromRoad ? { roadFrom: fromRoad } : {}),
