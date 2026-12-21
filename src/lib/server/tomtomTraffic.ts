@@ -165,16 +165,43 @@ function firstIso(values: unknown[], fallback: Date): string {
   return fallback.toISOString();
 }
 
-function streetLabel(properties: Record<string, unknown>): string {
-  const from = stringValue(properties.from);
-  const to = stringValue(properties.to);
-  const roadNumbers = Array.isArray(properties.roadNumbers)
-    ? properties.roadNumbers
-        .map((road) => stringValue(road))
-        .filter((road) => road.length > 0)
-        .slice(0, 3)
+/** Splits "Padalarang [122]" into a readable name plus the route code. */
+function splitRoadCode(raw: string): { name: string; code: string } {
+  const value = raw.trim();
+  const match = /^(.*?)\s*[[(]\s*([A-Za-z0-9][A-Za-z0-9.\-/ ]{0,11})\s*[\])]\s*$/.exec(value);
+  if (!match) return { name: value, code: "" };
+  const name = match[1].trim();
+  return name ? { name, code: match[2].trim() } : { name: value, code: "" };
+}
+
+function roadCodeList(properties: Record<string, unknown>): string {
+  const raw = Array.isArray(properties.roadNumbers)
+    ? properties.roadNumbers.map((road) => stringValue(road))
     : [];
-  const roads = roadNumbers.join(", ");
+  const codes = [
+    ...raw.map((road) => splitRoadCode(road).code || splitRoadCode(road).name),
+    splitRoadCode(stringValue(properties.from)).code,
+    splitRoadCode(stringValue(properties.to)).code,
+  ]
+    .map((code) => code.trim())
+    .filter((code) => code.length > 0);
+  return [...new Set(codes)].slice(0, 3).join(", ").slice(0, 60);
+}
+
+function eventDetailLabel(properties: Record<string, unknown>): string {
+  const events = Array.isArray(properties.events) ? properties.events : [];
+  for (const event of events) {
+    if (!isRecord(event)) continue;
+    const description = stringValue(event.description);
+    if (description) return description.slice(0, 120);
+  }
+  return "";
+}
+
+function streetLabel(properties: Record<string, unknown>): string {
+  const from = splitRoadCode(stringValue(properties.from)).name;
+  const to = splitRoadCode(stringValue(properties.to)).name;
+  const roads = roadCodeList(properties);
   let label = from || to ? (from && to && from !== to ? `${from} → ${to}` : from || to) : roads;
   if (label.length === 0) label = "Jalan di Jabodetabek";
   return label.slice(0, 140);
@@ -214,10 +241,18 @@ export function parseTomtomIncidents(payload: unknown, now: Date = new Date()): 
     if (byId.has(id)) return;
 
     const delaySec = numberValue(properties.delay);
+    const delayMinutes = delaySec !== null && delaySec >= 60 ? Math.round(delaySec / 60) : null;
     const delayNote =
-      type === "macet" && delaySec !== null && delaySec >= 60
-        ? ` Estimasi tundaan ${Math.round(delaySec / 60)} menit.`
+      type === "macet" && delayMinutes !== null
+        ? ` Estimasi tundaan ${delayMinutes} menit.`
         : "";
+    const lengthMeters = numberValue(properties.length);
+    const lengthKm =
+      lengthMeters !== null && lengthMeters > 0 ? Math.round(lengthMeters / 100) / 10 : null;
+    const fromRoad = splitRoadCode(stringValue(properties.from)).name;
+    const toRoad = splitRoadCode(stringValue(properties.to)).name;
+    const roadNumbers = roadCodeList(properties);
+    const eventDetail = eventDetailLabel(properties);
 
     byId.set(id, {
       id,
@@ -228,9 +263,15 @@ export function parseTomtomIncidents(payload: unknown, now: Date = new Date()): 
       lng,
       city: "",
       street,
-      description: `TomTom melaporkan ${TYPE_DESCRIPTION_LABEL[type]} di ${street}.${delayNote}`,
+      description: `Data lalu lintas mencatat ${TYPE_DESCRIPTION_LABEL[type]} di ${street}.${delayNote}`,
       sourceLabel: "TomTom Traffic",
       occurredAt: firstIso([properties.lastReportTime, properties.startTime], now),
+      ...(fromRoad ? { roadFrom: fromRoad } : {}),
+      ...(toRoad ? { roadTo: toRoad } : {}),
+      ...(roadNumbers ? { roadNumbers } : {}),
+      ...(eventDetail ? { eventDetail } : {}),
+      ...(delayMinutes !== null ? { delayMinutes } : {}),
+      ...(lengthKm !== null ? { lengthKm } : {}),
     });
   });
 

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { animate, stagger } from "animejs";
 import {
+  ArrowRight,
+  BellRing,
   CheckCircle2,
   ExternalLink,
   Info,
@@ -22,7 +24,18 @@ import {
   selectClass,
   successBannerClass,
 } from "@/components/auth/formStyles";
+import { authHrefWithNext } from "@/components/auth/safeNext";
+import {
+  mergeScheduledTrips,
+  readLocalTrips,
+  subscribeToScheduledChanges,
+} from "@/lib/client/scheduled";
 import { formatClockWib, formatDateWib } from "@/lib/format";
+import {
+  formatDepartureWib,
+  formatReminderLead,
+  parseInstant,
+} from "@/lib/scheduled/reminders";
 import type { PublicUser } from "@/types/auth";
 import type {
   MonitorAutoAlert,
@@ -32,6 +45,7 @@ import type {
   MonitorSnapshot,
   SocialAccount,
 } from "@/types/monitor";
+import type { ScheduledTrip, ScheduledTripView } from "@/types/scheduled";
 import {
   DEFAULT_SOFT_LAYERS,
   TRANSIT_SCHEDULE_META,
@@ -49,6 +63,7 @@ import {
   SOURCE_LABELS,
   TYPE_LABELS,
   TYPE_OPTIONS,
+  displaySourceLabel,
   formatRelativeTime,
   markerColor,
   prefersReducedMotion,
@@ -58,6 +73,9 @@ import {
 type SourceFilter = "all" | "manual" | "waze-feed" | "tomtom" | "petabencana" | "news";
 type TypeFilter = "all" | MonitorReportType;
 type LoadMode = "initial" | "refresh" | "silent";
+
+/** Automatic alerts are shown newest first, 20 at a time, with scroll or button paging. */
+const ALERT_PAGE_SIZE = 20;
 
 async function readApiError(response: Response, fallback: string): Promise<string> {
   try {
@@ -101,6 +119,9 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [visibleAlerts, setVisibleAlerts] = useState(ALERT_PAGE_SIZE);
+  const [trips, setTrips] = useState<ScheduledTripView[]>([]);
+  const [tripsReady, setTripsReady] = useState(false);
 
   const [tab, setTab] = useState<HomeTab>("laporan");
   const [snap, setSnap] = useState<SheetSnap>("peek");
@@ -217,6 +238,57 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
         (typeFilter === "all" || alert.type === typeFilter),
     );
   }, [snapshot, sourceFilter, typeFilter]);
+
+  useEffect(() => {
+    setVisibleAlerts(ALERT_PAGE_SIZE);
+  }, [tab, sourceFilter, typeFilter]);
+
+  const pagedAlerts = filteredAlerts.slice(0, visibleAlerts);
+  const remainingAlerts = Math.max(0, filteredAlerts.length - pagedAlerts.length);
+  const showMoreAlerts = useCallback(() => {
+    setVisibleAlerts((count) => Math.min(count + ALERT_PAGE_SIZE, filteredAlerts.length));
+  }, [filteredAlerts.length]);
+
+  // Pengingat is the personal trip list; automatic road alerts stay in Laporan.
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      const local = readLocalTrips();
+      if (active) {
+        setTrips(mergeScheduledTrips(local, []));
+        setTripsReady(true);
+      }
+      if (!user) return;
+      let server: ScheduledTrip[] = [];
+      try {
+        const response = await fetch("/api/scheduled", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (response.ok) {
+          const body = (await response.json()) as { trips?: ScheduledTrip[] };
+          if (Array.isArray(body.trips)) server = body.trips;
+        }
+      } catch {
+        // The browser copy still drives reminders while the server is unreachable.
+      }
+      if (!active) return;
+      setTrips(mergeScheduledTrips(local, server));
+    };
+    void run();
+    const unsubscribe = subscribeToScheduledChanges(() => {
+      void run();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [user]);
+
+  const upcomingTrips = useMemo(
+    () => trips.filter((trip) => trip.status === "upcoming"),
+    [trips],
+  );
 
   /* ------------------------------- Resolve ------------------------------- */
 
@@ -382,7 +454,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           <option value="all">Semua sumber</option>
           <option value="manual">{SOURCE_LABELS.manual}</option>
           <option value="waze-feed">{SOURCE_LABELS["waze-feed"]}</option>
-          <option value="tomtom">{SOURCE_LABELS.tomtom}</option>
+          <option value="tomtom">Lalu lintas otomatis</option>
           <option value="petabencana">{SOURCE_LABELS.petabencana}</option>
           <option value="news">{SOURCE_LABELS.news}</option>
         </select>
@@ -431,7 +503,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
     />
   ));
 
-  const alertCards = filteredAlerts.map((alert) => (
+  const alertCards = pagedAlerts.map((alert) => (
     <AutoAlertCard
       key={alert.id}
       alert={alert}
@@ -445,10 +517,15 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const laporanTab = (
     <div ref={tab === "laporan" ? cardsRef : undefined} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">
-          Laporan &amp; peringatan aktif
-        </h2>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">
+            Kondisi jalan saat ini
+          </h2>
+          <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+            Laporan warga lebih dulu, lalu peringatan lalu lintas otomatis dan berita terkini.
+          </p>
+        </div>
         {refreshButton}
       </div>
       {filterControls}
@@ -463,10 +540,26 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       ) : null}
       {filteredAlerts.length > 0 ? (
         <section aria-label="Peringatan otomatis">
-          <h3 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink/65">
-            Peringatan otomatis ({filteredAlerts.length})
-          </h3>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink/65">
+              Peringatan otomatis ({filteredAlerts.length})
+            </h3>
+            <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-muted">
+              {pagedAlerts.length} dari {filteredAlerts.length}
+            </span>
+          </div>
           <div className="mt-2 flex flex-col gap-2.5">{alertCards}</div>
+          {remainingAlerts > 0 ? (
+            <LoadMoreAlerts
+              loaded={pagedAlerts.length}
+              total={filteredAlerts.length}
+              onMore={showMoreAlerts}
+            />
+          ) : filteredAlerts.length > ALERT_PAGE_SIZE ? (
+            <p className="mt-2 text-center text-[10.5px] font-medium text-muted">
+              Semua {filteredAlerts.length} peringatan sudah ditampilkan.
+            </p>
+          ) : null}
         </section>
       ) : null}
     </div>
@@ -474,29 +567,82 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const pengingatTab = (
     <div ref={tab === "pengingat" ? cardsRef : undefined} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
         <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">
-          Peringatan otomatis
+          Pengingat perjalanan
         </h2>
-        {refreshButton}
+        <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+          Jadwal yang kamu simpan beserta pengingat sebelum berangkat. Peringatan kondisi jalan ada
+          di tab Laporan.
+        </p>
       </div>
-      <p className="text-[11.5px] leading-relaxed text-muted">
-        Dari feed Waze, TomTom, PetaBencana, dan berita. Waktu dan lokasi mengikuti sumber
-        masing-masing.
-      </p>
-      {filterControls}
-      {snapshot && filteredAlerts.length === 0 ? emptyState : null}
-      {filteredAlerts.length > 0 ? (
-        <div className="flex flex-col gap-2.5">{alertCards}</div>
+      {!user ? (
+        <p className="rounded-[12px] border border-line/80 bg-sand/60 px-3 py-2 text-[11px] leading-relaxed text-ink/70">
+          Tanpa akun, jadwal hanya tersimpan di browser ini.{" "}
+          <Link
+            href={authHrefWithNext("/signin", "/scheduled")}
+            className="font-bold text-forest underline-offset-2 hover:underline"
+          >
+            Masuk
+          </Link>{" "}
+          untuk menyinkronkan jadwal antar perangkat.
+        </p>
       ) : null}
+      {!tripsReady ? (
+        <p className="flex items-center gap-2 rounded-[16px] border border-line bg-card px-4 py-3 text-[12.5px] font-medium text-muted">
+          <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+          Memuat jadwal tersimpan…
+        </p>
+      ) : upcomingTrips.length === 0 ? (
+        <div
+          data-testid="monitor-reminder-empty"
+          className="rounded-[16px] border border-dashed border-line bg-sand/50 px-4 py-6 text-center"
+        >
+          <BellRing className="mx-auto size-5 text-moss" strokeWidth={2.2} aria-hidden="true" />
+          <p className="mt-2 text-[13.5px] font-bold text-ink">Belum ada jadwal yang disimpan</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
+            Simpan perjalanan dari halaman Rute, lalu RADAR mengingatkan sebelum waktu berangkat.
+          </p>
+          <Link
+            href="/scheduled"
+            className="mt-3 inline-flex h-11 items-center justify-center rounded-full bg-forest px-4 text-[12.5px] font-bold text-paper"
+          >
+            Buat jadwal perjalanan
+          </Link>
+        </div>
+      ) : (
+        <section aria-label="Jadwal mendatang">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h3 className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink/65">
+              Berikutnya ({upcomingTrips.length})
+            </h3>
+            <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-muted">
+              Pengingat sebelum berangkat
+            </span>
+          </div>
+          <div className="mt-2 flex flex-col gap-2.5">
+            {upcomingTrips.slice(0, 6).map((trip) => (
+              <ReminderCard key={trip.id} trip={trip} nowMs={nowMs} />
+            ))}
+          </div>
+          <Link
+            href="/scheduled"
+            className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-line bg-card text-[12px] font-bold text-forest transition-colors duration-150 hover:bg-mint/50"
+          >
+            {upcomingTrips.length > 6
+              ? `Lihat semua ${upcomingTrips.length} jadwal`
+              : "Kelola jadwal dan pengingat"}
+          </Link>
+        </section>
+      )}
     </div>
   );
 
   const armadaTab = (
     <div className="flex flex-col gap-3">
       <p className="text-[11.5px] leading-relaxed text-muted">
-        Ketuk kartu kendaraan untuk menandai posisinya di peta. Posisi dihitung dari jadwal GTFS
-        dan merupakan estimasi, bukan GPS resmi operator.
+        Dikelompokkan per jaringan. Ketuk baris kendaraan untuk menandai posisinya di peta. Posisi
+        dihitung dari jadwal GTFS dan merupakan estimasi, bukan GPS resmi operator.
       </p>
       <VehicleProgressRail
         clockMs={nowMs}
@@ -945,12 +1091,175 @@ interface AutoAlertCardProps {
   onSelect: () => void;
 }
 
+function formatLengthKm(value: number): string {
+  return String(value).replace(".", ",");
+}
+
+function capitalizeFirst(value: string): string {
+  if (!value) return "";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+interface LoadMoreAlertsProps {
+  loaded: number;
+  total: number;
+  onMore: () => void;
+}
+
+/** Button paging plus a scroll sentinel inside the sheet's own scroll container. */
+function LoadMoreAlerts({ loaded, total, onMore }: LoadMoreAlertsProps) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const onMoreRef = useRef(onMore);
+  onMoreRef.current = onMore;
+  const remaining = Math.max(0, total - loaded);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return undefined;
+    const scrollRoot = node.closest('[data-testid="map-sheet-scroll"]');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          onMoreRef.current();
+        }
+      },
+      { root: scrollRoot instanceof Element ? scrollRoot : null, rootMargin: "160px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loaded, total]);
+
+  return (
+    <div ref={sentinelRef} className="pt-2">
+      <button
+        type="button"
+        data-testid="monitor-load-more"
+        onClick={onMore}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line bg-card text-[12px] font-bold text-forest transition-colors duration-150 hover:bg-mint/50"
+      >
+        Muat {Math.min(ALERT_PAGE_SIZE, remaining)} peringatan lagi
+        <span className="font-mono text-[10px] font-medium text-muted">
+          {loaded}/{total}
+        </span>
+      </button>
+      <p className="mt-1.5 text-center text-[10.5px] font-medium text-muted">
+        Atau lanjut gulir untuk memuat otomatis.
+      </p>
+    </div>
+  );
+}
+
+function ReminderCard({ trip, nowMs }: { trip: ScheduledTripView; nowMs: number }) {
+  const departure = parseInstant(trip.departureAt);
+  const remindAt =
+    departure === null ? null : departure - Math.max(0, trip.reminderLeadMin) * 60_000;
+  let status = "Akan datang";
+  let tone = "border-line bg-sand text-ink/70";
+  let state = "upcoming";
+  if (departure === null) {
+    status = "Waktu tidak valid";
+    state = "invalid";
+  } else if (nowMs >= departure) {
+    status = "Jadwal sudah lewat";
+    tone = "border-line bg-sand text-muted";
+    state = "past";
+  } else if (remindAt !== null && nowMs >= remindAt) {
+    status = "Pengingat aktif";
+    tone = "border-coral/40 bg-[#fff4ee] text-[#8a2c0d]";
+    state = "active";
+  }
+
+  return (
+    <article
+      data-testid="monitor-reminder-card"
+      data-state={state}
+      data-source={trip.source}
+      className="rounded-[16px] border border-line bg-card p-3.5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 truncate font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-muted">
+          {trip.routeTitle}
+        </p>
+        <span className="inline-flex h-6 shrink-0 items-center rounded-full border border-line bg-sand px-2 text-[10px] font-bold text-ink/70">
+          {trip.source === "server" ? "Tersinkron" : "Perangkat ini"}
+        </span>
+      </div>
+      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13.5px] font-extrabold leading-snug tracking-[-0.015em] text-ink">
+        <span>{trip.originName}</span>
+        <ArrowRight className="size-3.5 shrink-0 text-coral" strokeWidth={2.6} aria-hidden="true" />
+        <span>{trip.destinationName}</span>
+      </p>
+      <dl className="mt-2 grid grid-cols-2 gap-2">
+        <div className="min-w-0 rounded-[12px] border border-line/70 bg-sand px-2.5 py-2">
+          <dt className="rk-eyebrow text-[9px] text-muted">Berangkat</dt>
+          <dd className="mt-0.5 text-[11px] font-bold leading-snug text-ink">
+            {formatDepartureWib(trip.departureAt)}
+          </dd>
+        </div>
+        <div className="min-w-0 rounded-[12px] border border-line/70 bg-sand px-2.5 py-2">
+          <dt className="rk-eyebrow text-[9px] text-muted">Pengingat</dt>
+          <dd className="mt-0.5 text-[11px] font-bold leading-snug text-ink">
+            {formatReminderLead(trip.reminderLeadMin)}
+          </dd>
+        </div>
+      </dl>
+      {trip.note ? (
+        <p className="mt-2 rounded-[12px] border border-line/80 bg-sand px-2.5 py-2 text-[11.5px] leading-relaxed text-ink/80">
+          {trip.note}
+        </p>
+      ) : null}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
+        <span
+          className={`inline-flex h-6 items-center rounded-full border px-2 text-[10.5px] font-bold ${tone}`}
+        >
+          {status}
+        </span>
+        <Link
+          href="/scheduled"
+          className="inline-flex h-11 items-center text-[11.5px] font-bold text-forest underline-offset-2 hover:underline"
+        >
+          Kelola jadwal
+        </Link>
+      </div>
+    </article>
+  );
+}
+
 function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps) {
   const [imageBroken, setImageBroken] = useState(false);
   const place = alert.street || alert.city || "Jabodetabek";
-  const subtitle = [alert.city, alert.street && alert.city ? alert.street : ""].filter(Boolean).join(" · ");
+  const subtitle =
+    alert.street && alert.city && alert.street !== alert.city ? alert.city : "";
   const kindLabel = ALERT_KIND_LABELS[alert.source] ?? "Otomatis";
+  const displaySource = displaySourceLabel(alert.source, alert.sourceLabel);
   const showImage = Boolean(alert.imageUrl) && !imageBroken;
+
+  const eventHeadline = capitalizeFirst(alert.eventDetail ?? "");
+  const eventIsTypeLabel =
+    eventHeadline.length > 0 &&
+    eventHeadline.toLowerCase() === TYPE_LABELS[alert.type].toLowerCase();
+  const headline = eventIsTypeLabel ? TYPE_LABELS[alert.type] : eventHeadline;
+  const delayNote = alert.delayMinutes ? `tundaan ±${alert.delayMinutes} menit` : "";
+  const whatHappened = delayNote
+    ? `${headline || TYPE_LABELS[alert.type]} · ${delayNote}`
+    : headline;
+  const segment = [
+    alert.roadFrom && alert.roadTo && alert.roadFrom !== alert.roadTo
+      ? `Dari ${alert.roadFrom} ke ${alert.roadTo}`
+      : alert.roadFrom
+        ? `Dari arah ${alert.roadFrom}`
+        : alert.roadTo
+          ? `Menuju ${alert.roadTo}`
+          : "",
+    alert.roadNumbers ? `Rute ${alert.roadNumbers}` : "",
+    alert.lengthKm ? `${formatLengthKm(alert.lengthKm)} km` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const showDescription =
+    Boolean(alert.description) && !(alert.source === "tomtom" && Boolean(whatHappened || segment));
+
   return (
     <article
       data-testid="monitor-alert-card"
@@ -968,7 +1277,7 @@ function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps)
           data-testid="alert-source-chip"
           className="inline-flex h-6 items-center rounded-full border border-line bg-sand px-2 text-[10.5px] font-bold text-ink/70"
         >
-          {alert.sourceLabel} · {kindLabel}
+          {displaySource} · {kindLabel}
         </span>
         {alert.locationApproximate ? (
           <span
@@ -986,11 +1295,24 @@ function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps)
           <span className="block text-[13.5px] font-extrabold leading-snug tracking-[-0.015em] text-ink">
             {place}
           </span>
-          {subtitle && subtitle !== place ? (
+          {subtitle ? (
             <span className="mt-0.5 block text-[11.5px] font-medium text-muted">{subtitle}</span>
           ) : null}
         </span>
       </button>
+      {whatHappened ? (
+        <p
+          data-testid="alert-what"
+          className="mt-1 text-[13px] font-extrabold leading-snug tracking-[-0.01em] text-ink"
+        >
+          {whatHappened}
+        </p>
+      ) : null}
+      {segment ? (
+        <p data-testid="alert-segment" className="mt-0.5 text-[11.5px] font-medium leading-relaxed text-muted">
+          {segment}
+        </p>
+      ) : null}
       {alert.title ? (
         alert.url ? (
           <a
@@ -1018,13 +1340,13 @@ function AutoAlertCard({ alert, nowMs, selected, onSelect }: AutoAlertCardProps)
           className="mt-2 aspect-[16/9] w-full rounded-[12px] border border-line object-cover"
         />
       ) : null}
-      {alert.description ? (
+      {showDescription ? (
         <p className="mt-1 text-[12.5px] leading-relaxed text-ink/80">{alert.description}</p>
       ) : null}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
         <span className="min-w-0 text-[11px] font-medium text-muted">
           {formatRelativeTime(alert.occurredAt, nowMs)} · {formatClockWib(alert.occurredAt)} ·{" "}
-          {alert.sourceLabel}
+          {displaySource}
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           {alert.url ? (

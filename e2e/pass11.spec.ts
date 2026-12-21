@@ -60,7 +60,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     await expect(page.getByTestId("monitor-legend-estimate")).toBeVisible();
     await expect(page.getByTestId("monitor-legend-tomtom")).toHaveCount(0);
     await page.getByTestId("map-tab-laporan").click();
-    await expect(page.getByTestId("monitor-filter-source")).toContainText("TomTom otomatis");
+    await expect(page.getByTestId("monitor-filter-source")).toContainText("Lalu lintas otomatis");
     await expect(page.locator('[data-testid="monitor-alert-card"][data-id^="tomtom-"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="monitor-marker"][data-id^="tomtom-"]')).toHaveCount(0);
 
@@ -94,7 +94,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
           city: "",
           street: "Jl. MH Thamrin → Jl. Medan Merdeka",
           description:
-            "TomTom melaporkan kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka. Estimasi tundaan 10 menit.",
+            "Data lalu lintas mencatat kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka. Estimasi tundaan 10 menit.",
           sourceLabel: "TomTom Traffic",
           occurredAt: iso(5),
         },
@@ -190,7 +190,7 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     // 2. Legend swaps the heuristic estimate for the live TomTom flow row.
     await expect(page.getByTestId("monitor-legend-tomtom")).toBeVisible();
     await expect(page.getByTestId("monitor-legend-tomtom")).toHaveAttribute("data-live", "true");
-    await expect(page.getByTestId("monitor-legend-tomtom")).toContainText("Arus lalu lintas TomTom · live");
+    await expect(page.getByTestId("monitor-legend-tomtom")).toContainText("Arus lalu lintas live");
     await expect(page.getByTestId("monitor-legend-waze")).toBeVisible();
     await expect(page.getByTestId("monitor-legend-estimate")).toHaveCount(0);
 
@@ -198,17 +198,17 @@ test.describe("Pass 11 — TomTom live road feed", () => {
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(2);
     await expect(page.getByTestId("monitor-marker")).toHaveCount(2);
     const tomtomCard = page.locator('[data-testid="monitor-alert-card"][data-id="tomtom-inc-1"]');
-    await expect(tomtomCard).toContainText("TomTom Traffic · Otomatis");
+    await expect(tomtomCard).toContainText("Data lalu lintas · Otomatis");
     await expect(tomtomCard).toContainText("Kecelakaan");
     await expect(tomtomCard).toContainText("Jl. MH Thamrin → Jl. Medan Merdeka");
     await expect(tomtomCard).toContainText("Estimasi tundaan 10 menit.");
-    await expect(tomtomCard).toContainText(/\d{2}:\d{2} WIB · TomTom Traffic/);
+    await expect(tomtomCard).toContainText(/\d{2}:\d{2} WIB · Data lalu lintas/);
     const sourceFilter = page.getByTestId("monitor-filter-source");
-    await expect(sourceFilter).toContainText("TomTom otomatis");
+    await expect(sourceFilter).toContainText("Lalu lintas otomatis");
     await sourceFilter.selectOption("tomtom");
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(1);
     await expect(page.getByTestId("monitor-marker")).toHaveCount(1);
-    await expect(page.getByTestId("monitor-alert-card")).toContainText("TomTom Traffic · Otomatis");
+    await expect(page.getByTestId("monitor-alert-card")).toContainText("Data lalu lintas · Otomatis");
     await sourceFilter.selectOption("all");
     await expect(page.getByTestId("monitor-alert-card")).toHaveCount(2);
 

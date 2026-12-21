@@ -63,6 +63,24 @@ plain Indonesian or English, written like a person explaining the product.
 6. Borders and separation carry hierarchy. Shadows belong to floating sheets and
    overlays. Backdrop blur is limited to at most two floating surfaces.
 
+Each sheet tab has one job:
+
+- `Laporan` is the current road picture: community reports first, then automatic
+  traffic alerts newest first, 20 at a time. A `Muat 20 peringatan lagi` action
+  sits at the end and the same action fires when the sheet scrolls near it.
+- `Pengingat` is personal. It lists saved departures and their reminder lead
+  times, never a copy of the automatic alert feed. With no saved trips it shows
+  a plain empty state that links to `/scheduled`.
+- `Armada` groups GTFS vehicles by network (KRL, MRT, LRT, TransJakarta,
+  Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) with a count per
+  group and compact rows per line inside each group.
+- `Info` holds the source list, attribution, and disclaimers.
+
+Alert cards lead with the street or segment, then a short line for what happened
+(delay, event description), then direction, route number, and affected length.
+Provider branding stays out of the card; the required `© TomTom` attribution
+stays in `Info` and in the map attribution control.
+
 ## Landing page (`/mulai`)
 
 Profile: product-led landing page, adapted to the RADAR palette. Separate from the

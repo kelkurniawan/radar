@@ -37,6 +37,21 @@ export const SOURCE_LABELS: Record<MonitorSourceId, string> = {
   news: "Berita",
 };
 
+/**
+ * Provider feeds we surface in the incident list without vendor branding.
+ * Required attribution stays in the Info tab, map attribution, and footer.
+ */
+const BRANDLESS_SOURCE_LABELS: Partial<Record<MonitorAutoAlertSource, string>> = {
+  tomtom: "Data lalu lintas",
+};
+
+export function displaySourceLabel(
+  source: MonitorAutoAlertSource,
+  fallback: string,
+): string {
+  return BRANDLESS_SOURCE_LABELS[source] ?? fallback;
+}
+
 export const ALERT_KIND_LABELS: Record<MonitorAutoAlertSource, string> = {
   "waze-feed": "Otomatis",
   tomtom: "Otomatis",

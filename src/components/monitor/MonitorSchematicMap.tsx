@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { MonitorAutoAlert, MonitorReport } from "@/types/monitor";
+import { displaySourceLabel } from "./monitorMeta";
 import { SchematicBackdrop } from "@/components/map/FallbackMap";
 import { LAND_PATH } from "@/components/map/jabodetabekSchematic";
 import {
@@ -178,7 +179,7 @@ export function MonitorSchematicMap({
       type: alert.type,
       severity: alert.severity,
       label: alert.description,
-      sourceLabel: alert.sourceLabel,
+      sourceLabel: displaySourceLabel(alert.source, alert.sourceLabel),
     }));
     return [...fromReports, ...fromAlerts];
   }, [reports, autoAlerts]);

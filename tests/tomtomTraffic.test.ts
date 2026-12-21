@@ -76,8 +76,27 @@ describe("parseTomtomIncidents", () => {
       lng: 106.8229,
       city: "",
       street: "Jl. MH Thamrin → Jl. Medan Merdeka",
-      description: "TomTom melaporkan kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka.",
+      description: "Data lalu lintas mencatat kecelakaan di Jl. MH Thamrin → Jl. Medan Merdeka.",
       occurredAt: "2026-12-16T01:55:00.000Z",
+      roadFrom: "Jl. MH Thamrin",
+      roadTo: "Jl. Medan Merdeka",
+      roadNumbers: "2",
+      eventDetail: "Kecelakaan",
+      delayMinutes: 10,
+      lengthKm: 0.3,
+    });
+  });
+
+  it("moves a bracketed route code out of the road name", () => {
+    const alerts = parseTomtomIncidents(
+      payload([incident({}, { id: "padalarang", from: "Tagogapu", to: "Padalarang [122]", roadNumbers: [] })]),
+      NOW,
+    );
+    expect(alerts[0]).toMatchObject({
+      street: "Tagogapu → Padalarang",
+      roadFrom: "Tagogapu",
+      roadTo: "Padalarang",
+      roadNumbers: "122",
     });
   });
 

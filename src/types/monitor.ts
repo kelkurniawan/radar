@@ -56,6 +56,18 @@ export interface MonitorAutoAlert {
   imageUrl?: string;
   /** True when the marker position is inferred from keywords, not the source's own geodata. */
   locationApproximate?: boolean;
+  /** Start of the affected road segment when the feed provides it (TomTom `from`). */
+  roadFrom?: string;
+  /** End of the affected road segment when the feed provides it (TomTom `to`). */
+  roadTo?: string;
+  /** Route or road numbers for the segment, e.g. "122" or "AH2". */
+  roadNumbers?: string;
+  /** Source-provided incident description, e.g. "Pekerjaan jalan". */
+  eventDetail?: string;
+  /** Estimated delay in minutes (traffic feeds). */
+  delayMinutes?: number;
+  /** Affected segment length in kilometres (traffic feeds). */
+  lengthKm?: number;
 }
 
 export interface MonitorFeedStatus {

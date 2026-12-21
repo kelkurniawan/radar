@@ -53,6 +53,22 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  /* Reminder prompts must clear the map's peek sheet instead of covering its tabs. */
+  @media (max-width: 1023px) {
+    body:has(.rk-map-home) [data-testid="reminder-center"] {
+      bottom: calc(158px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    body:has(.rk-map-home) [data-testid="reminder-center"] {
+      right: auto;
+      left: 12px;
+      margin: 0;
+      max-width: 380px;
+    }
+  }
+
   ::selection {
     background-color: var(--color-mint);
     color: var(--color-ink);

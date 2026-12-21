@@ -337,7 +337,7 @@ export const WAZE_ERROR_LABEL = "Kemacetan Waze gagal dimuat";
 export const ESTIMATE_SOURCE_LABEL = "Estimasi kemacetan RADAR · bukan sensor";
 /** TomTom relative0 flow palette, green (free flow) to red (closed/congested). */
 export const TOMTOM_FLOW_COLORS = ["#2EAB30", "#F1BF40", "#F18237", "#E70704", "#C1272D"] as const;
-export const TOMTOM_SOURCE_LABEL = "Arus lalu lintas TomTom · live";
+export const TOMTOM_SOURCE_LABEL = "Arus lalu lintas live";
 
 const WAZE_STATUSES: readonly WazeTrafficStatus[] = ["not-configured", "active", "error"];
 

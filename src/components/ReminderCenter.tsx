@@ -34,6 +34,7 @@ export function ReminderCenter() {
   const signedIn = useSignedIn();
   const [toasts, setToasts] = useState<ScheduledTripView[]>([]);
   const [permission, setPermission] = useState<BrowserNotificationState | null>(null);
+  const [permissionPromptDismissed, setPermissionPromptDismissed] = useState(false);
   const [hasUpcoming, setHasUpcoming] = useState(false);
   const busyRef = useRef(false);
   const rerunRef = useRef(false);
@@ -123,7 +124,8 @@ export function ReminderCenter() {
     setToasts((current) => current.filter((trip) => trip.id !== id));
   }
 
-  const showPermissionPrompt = permission === "default" && hasUpcoming;
+  const showPermissionPrompt =
+    permission === "default" && hasUpcoming && !permissionPromptDismissed;
 
   if (!showPermissionPrompt && toasts.length === 0) return null;
 
@@ -142,15 +144,26 @@ export function ReminderCenter() {
           <p className="min-w-0 text-[12px] leading-relaxed text-muted">
             Ingin pengingat juga muncul sebagai notifikasi browser?
           </p>
-          <button
-            type="button"
-            data-testid="reminder-notification-enable"
-            onClick={() => void handleEnableNotifications()}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-line bg-card px-3 text-[12px] font-bold text-forest transition-colors duration-150 hover:border-moss/40 hover:bg-mint/60"
-          >
-            <BellRing className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-            Aktifkan notifikasi browser
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-testid="reminder-permission-dismiss"
+              aria-label="Tutup tawaran notifikasi"
+              onClick={() => setPermissionPromptDismissed(true)}
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-sand hover:text-ink"
+            >
+              <X className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="reminder-notification-enable"
+              onClick={() => void handleEnableNotifications()}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-line bg-card px-3 text-[12px] font-bold text-forest transition-colors duration-150 hover:border-moss/40 hover:bg-mint/60"
+            >
+              <BellRing className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+              Aktifkan notifikasi browser
+            </button>
+          </div>
         </div>
       ) : null}
 

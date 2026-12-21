@@ -18,6 +18,7 @@ import {
   SEVERITY_LABELS,
   SOURCE_LABELS,
   TYPE_LABELS,
+  displaySourceLabel,
   formatRelativeTime,
 } from "./monitorMeta";
 
@@ -115,7 +116,7 @@ export function MonitorMapPanel({
       severityLabel: SEVERITY_LABELS[alert.severity],
       title: detailPlace,
       detail: alert.title || alert.description,
-      meta: `${alert.sourceLabel} · ${ALERT_KIND_LABELS[alert.source] ?? "Otomatis"} · ${formatRelativeTime(alert.occurredAt, nowMs)}`,
+      meta: `${displaySourceLabel(alert.source, alert.sourceLabel)} · ${ALERT_KIND_LABELS[alert.source] ?? "Otomatis"} · ${formatRelativeTime(alert.occurredAt, nowMs)}`,
       lat: alert.lat,
       lng: alert.lng,
     };

@@ -30,7 +30,7 @@ import {
   softVehicleBadgeHtml,
 } from "@/components/softmap/icons";
 import { MonitorSchematicMap } from "./MonitorSchematicMap";
-import { prefersReducedMotion } from "./monitorMeta";
+import { displaySourceLabel, prefersReducedMotion } from "./monitorMeta";
 
 export const SOFT_MAP_STYLE_URL = "/map/soft-style.json";
 /** Served from public/ and kept in sync with the installed maplibre-gl worker by postinstall. */
@@ -284,7 +284,7 @@ export function MonitorMapLibre({
       lng: alert.lng,
       severity: alert.severity,
       label: alert.description,
-      sourceLabel: alert.sourceLabel,
+      sourceLabel: displaySourceLabel(alert.source, alert.sourceLabel),
     }));
     return [...fromReports, ...fromAlerts];
   }, [reports, autoAlerts]);
