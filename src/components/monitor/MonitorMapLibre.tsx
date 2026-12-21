@@ -47,6 +47,12 @@ const SOURCE_TRAFFIC = "soft-traffic";
 const SOURCE_TOMTOM = "soft-tomtom-flow";
 const LAYER_TOMTOM = "soft-tomtom-flow";
 const SOURCE_WAZE = "soft-waze-jams";
+const SOURCE_INCIDENT_SEGMENTS = "soft-incident-segments";
+const INCIDENT_SEGMENT_COLORS: Record<MonitorSeverity, string> = {
+  high: "#D92B1F",
+  medium: "#F26B3A",
+  low: "#E0A21B",
+};
 const SOURCE_BUS = "soft-bus";
 const SOURCE_RAIL = "soft-rail";
 const SOURCE_STATIONS = "soft-rail-stations";
@@ -94,6 +100,28 @@ export interface MonitorMapLibreProps {
 
 type TrafficCollection = FeatureCollection<LineString, { color: string; level: string; id: string }>;
 type TransitCollection = FeatureCollection<LineString, { color: string; id: string; mode: string }>;
+type IncidentSegmentCollection = FeatureCollection<
+  LineString,
+  { color: string; id: string; severity: MonitorSeverity }
+>;
+
+/** Builds the red/amber road segments that make a jam visible like a traffic map. */
+function incidentSegmentCollection(alerts: MonitorAutoAlert[]): IncidentSegmentCollection {
+  const features: IncidentSegmentCollection["features"] = [];
+  for (const alert of alerts) {
+    if (!alert.path || alert.path.length < 2) continue;
+    features.push({
+      type: "Feature",
+      properties: {
+        id: alert.id,
+        severity: alert.severity,
+        color: INCIDENT_SEGMENT_COLORS[alert.severity],
+      },
+      geometry: { type: "LineString", coordinates: alert.path },
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
 type StationCollection = FeatureCollection<Point, { color: string; name: string }>;
 
 function transitCollection(group: "bus" | "rail"): TransitCollection {
@@ -424,6 +452,19 @@ export function MonitorMapLibre({
       // style not ready or map tearing down
     }
   }, [status, waze]);
+
+  // Push affected road segments so jams read as coloured roads, not only badges.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      const source = map.getSource(SOURCE_INCIDENT_SEGMENTS) as GeoJSONSource | undefined;
+      source?.setData(incidentSegmentCollection(autoAlerts));
+    } catch {
+      // style not ready or map tearing down
+    }
+  }, [status, autoAlerts]);
 
   // Sync incident markers with the filtered incident list; new markers pop in with Anime.js.
   useEffect(() => {
@@ -858,6 +899,12 @@ function installSoftLayers(
   if (!map.getSource(SOURCE_WAZE)) {
     map.addSource(SOURCE_WAZE, { type: "geojson", data: wazeJamCollection([]) });
   }
+  if (!map.getSource(SOURCE_INCIDENT_SEGMENTS)) {
+    map.addSource(SOURCE_INCIDENT_SEGMENTS, {
+      type: "geojson",
+      data: incidentSegmentCollection([]),
+    });
+  }
   if (!map.getSource(SOURCE_BUS)) {
     map.addSource(SOURCE_BUS, { type: "geojson", data: transitCollection("bus") });
   }
@@ -914,6 +961,28 @@ function installSoftLayers(
     paint: {
       "line-color": ["get", "color"],
       "line-width": ["interpolate", ["linear"], ["zoom"], 8, 2.4, 12, 4.6, 16, 7.6],
+      "line-opacity": 0.96,
+    },
+  });
+  addLayer({
+    id: "soft-incident-segment-casing",
+    type: "line",
+    source: SOURCE_INCIDENT_SEGMENTS,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "#FFFDF9",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 5.4, 12, 8.4, 16, 13],
+      "line-opacity": 0.9,
+    },
+  });
+  addLayer({
+    id: "soft-incident-segment",
+    type: "line",
+    source: SOURCE_INCIDENT_SEGMENTS,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.2, 12, 5.4, 16, 8.6],
       "line-opacity": 0.96,
     },
   });
@@ -992,6 +1061,8 @@ function setLayerVisibility(
   set("soft-traffic-line", layers.traffic && !tomtomActive);
   set("soft-waze-jam-casing", layers.traffic);
   set("soft-waze-jam-line", layers.traffic);
+  set("soft-incident-segment-casing", layers.traffic);
+  set("soft-incident-segment", layers.traffic);
   set(LAYER_TOMTOM, layers.traffic && tomtomActive);
   set("soft-bus-casing", layers.bus);
   set("soft-bus-line", layers.bus);

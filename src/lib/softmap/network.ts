@@ -448,7 +448,7 @@ export function parseWazeTrafficResponse(payload: unknown): WazeTrafficResponse 
 }
 
 export interface TrafficLegendRow {
-  key: "waze" | "tomtom" | "estimate";
+  key: "waze" | "tomtom" | "incident" | "estimate";
   label: string;
   colors: readonly string[];
   live: boolean;
@@ -487,6 +487,12 @@ export function trafficLegendRows(input: WazeLegendInput): TrafficLegendRow[] {
       colors: TOMTOM_FLOW_COLORS,
       live: true,
     });
+    rows.push({
+      key: "incident",
+      label: "Ruas macet terdampak",
+      colors: ["#D92B1F", "#F26B3A", "#E0A21B"],
+      live: true,
+    });
   } else {
     rows.push({
       key: "estimate",
@@ -507,7 +513,7 @@ type StopTuple = [string, number, number, number];
 type TripTuple = [number, number, number];
 type FrequencyTuple = [number, number, number, number, number];
 
-interface RawSnapshotLine {
+export interface RawSnapshotLine {
   id: string;
   shortName: string;
   name: string;
@@ -520,7 +526,7 @@ interface RawSnapshotLine {
   stations: [string, number, number][];
 }
 
-interface RawSnapshotPattern {
+export interface RawSnapshotPattern {
   id: string;
   lineId: string;
   headsign: string;
@@ -533,7 +539,7 @@ interface RawSnapshotPattern {
   freq?: FrequencyTuple[];
 }
 
-interface RawScheduleSnapshot {
+export interface RawScheduleSnapshot {
   version: number;
   generatedAt: string;
   note: string;
@@ -554,20 +560,24 @@ function toLatLng([lat, lng]: PointTuple): LatLng {
   return { lat, lng };
 }
 
-export const TRANSIT_LINES: readonly SoftTransitLine[] = snapshot.lines.map((line) => ({
-  id: line.id,
-  shortName: line.shortName,
-  name: line.name,
-  mode: line.mode,
-  kind: line.mode,
-  group: line.mode === "bus" ? "bus" : "rail",
-  network: line.network,
-  color: line.color,
-  tint: line.tint,
-  ink: line.ink,
-  path: line.path.map(toLatLng),
-  stations: line.stations.map(([name, lat, lng]) => ({ name, lat, lng })),
-}));
+function toTransitLine(line: RawSnapshotLine): SoftTransitLine {
+  return {
+    id: line.id,
+    shortName: line.shortName,
+    name: line.name,
+    mode: line.mode,
+    kind: line.mode,
+    group: line.mode === "bus" ? "bus" : "rail",
+    network: line.network,
+    color: line.color,
+    tint: line.tint,
+    ink: line.ink,
+    path: line.path.map(toLatLng),
+    stations: line.stations.map(([name, lat, lng]) => ({ name, lat, lng })),
+  };
+}
+
+export const TRANSIT_LINES: readonly SoftTransitLine[] = snapshot.lines.map(toTransitLine);
 
 const LINE_BY_ID = new Map(TRANSIT_LINES.map((line) => [line.id, line] as const));
 
@@ -608,8 +618,12 @@ function cumulativeDistancesKm(path: LatLng[]): { cumulative: number[]; total: n
   return { cumulative, total: cumulative[cumulative.length - 1] ?? 0 };
 }
 
-function compilePattern(raw: RawSnapshotPattern, index: number): PatternRuntime | null {
-  const line = LINE_BY_ID.get(raw.lineId);
+function compilePattern(
+  raw: RawSnapshotPattern,
+  index: number,
+  lineById: Map<string, SoftTransitLine>,
+): PatternRuntime | null {
+  const line = lineById.get(raw.lineId);
   if (!line || raw.stops.length < 2 || raw.path.length < 2) return null;
   const path = raw.path.map(toLatLng);
   const { cumulative, total } = cumulativeDistancesKm(path);
@@ -633,9 +647,19 @@ function compilePattern(raw: RawSnapshotPattern, index: number): PatternRuntime 
   };
 }
 
-const COMPILED_PATTERNS: readonly PatternRuntime[] = snapshot.patterns
-  .map((raw, index) => compilePattern(raw, index))
-  .filter((pattern): pattern is PatternRuntime => pattern !== null);
+function compilePatterns(
+  patterns: RawSnapshotPattern[],
+  lineById: Map<string, SoftTransitLine>,
+): PatternRuntime[] {
+  return patterns
+    .map((raw, index) => compilePattern(raw, index, lineById))
+    .filter((pattern): pattern is PatternRuntime => pattern !== null);
+}
+
+const COMPILED_PATTERNS: readonly PatternRuntime[] = compilePatterns(
+  snapshot.patterns,
+  LINE_BY_ID,
+);
 
 function pointAlongPattern(
   pattern: PatternRuntime,
@@ -769,12 +793,13 @@ function sampleEvenly<T>(items: T[], max: number): T[] {
   return sampled;
 }
 
-/**
- * Returns active public-transport vehicles at the given instant, derived from
- * GTFS Schedule trips/frequencies at Asia/Jakarta time. At most
- * MAX_VEHICLES_PER_LINE vehicles are shown per line to keep the mobile map legible.
- */
-export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
+interface HoursContext {
+  bit: number;
+  time: number;
+  dayOffset: number;
+}
+
+function hoursContexts(nowMs: number): { contexts: HoursContext[]; daySeconds: number } {
   const shifted = new Date(nowMs + 7 * 3600 * 1000);
   const dayIndex = (shifted.getUTCDay() + 6) % 7;
   const daySeconds =
@@ -782,32 +807,42 @@ export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
     shifted.getUTCMinutes() * 60 +
     shifted.getUTCSeconds() +
     shifted.getUTCMilliseconds() / 1000;
-  const contexts = [
-    { bit: 1 << dayIndex, time: daySeconds, dayOffset: 0 },
-    { bit: 1 << ((dayIndex + 6) % 7), time: daySeconds + 86400, dayOffset: -1 },
-  ];
+  return {
+    contexts: [
+      { bit: 1 << dayIndex, time: daySeconds, dayOffset: 0 },
+      { bit: 1 << ((dayIndex + 6) % 7), time: daySeconds + 86400, dayOffset: -1 },
+    ],
+    daySeconds,
+  };
+}
 
-  const candidatesByLine = new Map<string, Map<string, VehicleCandidate>>();
+/** Collects every scheduled trip active right now, grouped by line. */
+function collectCandidates(
+  patterns: readonly PatternRuntime[],
+  nowMs: number,
+): { groups: Map<string, Map<string, VehicleCandidate>>; daySeconds: number } {
+  const { contexts, daySeconds } = hoursContexts(nowMs);
+  const groups = new Map<string, Map<string, VehicleCandidate>>();
 
   const addCandidate = (candidate: VehicleCandidate) => {
     const lineId = candidate.pattern.line.id;
-    let lineMap = candidatesByLine.get(lineId);
+    let lineMap = groups.get(lineId);
     if (!lineMap) {
       lineMap = new Map();
-      candidatesByLine.set(lineId, lineMap);
+      groups.set(lineId, lineMap);
     }
     if (!lineMap.has(candidate.id)) lineMap.set(candidate.id, candidate);
   };
 
-  for (const pattern of COMPILED_PATTERNS) {
-    const { raw, line } = pattern;
+  for (const pattern of patterns) {
+    const { raw } = pattern;
     for (const context of contexts) {
       if (raw.trips) {
         for (const [mask, startSec, endSec] of raw.trips) {
           if (!(mask & context.bit)) continue;
           if (context.time < startSec || context.time >= endSec) continue;
           addCandidate({
-            id: `${line.id}:${raw.id}:${context.dayOffset}:${Math.round(startSec)}`,
+            id: `${pattern.line.id}:${raw.id}:${context.dayOffset}:${Math.round(startSec)}`,
             pattern,
             startSec,
             endSec,
@@ -827,7 +862,7 @@ export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
             const departure = ruleStart + k * headwaySec;
             if (context.time < departure || context.time >= departure + durationSec) continue;
             addCandidate({
-              id: `${line.id}:${raw.id}:${context.dayOffset}:${Math.round(departure)}`,
+              id: `${pattern.line.id}:${raw.id}:${context.dayOffset}:${Math.round(departure)}`,
               pattern,
               startSec: departure,
               endSec: departure + durationSec,
@@ -839,21 +874,110 @@ export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
     }
   }
 
+  return { groups, daySeconds };
+}
+
+function orderedCandidates(lineMap: Map<string, VehicleCandidate>): VehicleCandidate[] {
+  return [...lineMap.values()].sort(
+    (a, b) =>
+      a.pattern.index - b.pattern.index ||
+      a.startSec - b.startSec ||
+      a.dayOffset - b.dayOffset,
+  );
+}
+
+/** Earliest scheduled departure for a line that has no active vehicle right now. */
+function nextDepartureIso(
+  patterns: readonly RawSnapshotPattern[],
+  lineId: string,
+  nowMs: number,
+): string | null {
+  const nowSec = Math.floor(nowMs / 1000) + 7 * 3600;
+  const todayStart = Math.floor(nowSec / 86400) * 86400;
+  let best: number | null = null;
+
+  for (let offset = 0; offset <= 2; offset += 1) {
+    const dayStart = todayStart + offset * 86400;
+    const dayIndex = (new Date(dayStart * 1000).getUTCDay() + 6) % 7;
+    const bit = 1 << dayIndex;
+    for (const pattern of patterns) {
+      if (pattern.lineId !== lineId) continue;
+      for (const [mask, startSec] of pattern.trips ?? []) {
+        if (!(mask & bit)) continue;
+        const at = dayStart + startSec;
+        if (at > nowSec && (best === null || at < best)) best = at;
+      }
+      for (const [mask, ruleStart, ruleEnd, headwaySec] of pattern.freq ?? []) {
+        if (!(mask & bit) || headwaySec <= 0) continue;
+        const from = Math.max(ruleStart, nowSec - dayStart + 1);
+        const k = Math.max(0, Math.ceil((from - ruleStart) / headwaySec));
+        const at = ruleStart + k * headwaySec;
+        if (at > ruleEnd) continue;
+        const absolute = dayStart + at;
+        if (best === null || absolute < best) best = absolute;
+      }
+    }
+  }
+
+  return best === null ? null : new Date((best - 7 * 3600) * 1000).toISOString();
+}
+
+/**
+ * Returns active public-transport vehicles at the given instant, derived from
+ * GTFS Schedule trips/frequencies at Asia/Jakarta time. At most
+ * MAX_VEHICLES_PER_LINE vehicles are shown per line to keep the mobile map legible.
+ */
+export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
+  const { groups, daySeconds } = collectCandidates(COMPILED_PATTERNS, nowMs);
   const snapshots: SoftVehicleSnapshot[] = [];
   for (const line of TRANSIT_LINES) {
-    const lineMap = candidatesByLine.get(line.id);
+    const lineMap = groups.get(line.id);
     if (!lineMap || lineMap.size === 0) continue;
-    const ordered = [...lineMap.values()].sort(
-      (a, b) =>
-        a.pattern.index - b.pattern.index ||
-        a.startSec - b.startSec ||
-        a.dayOffset - b.dayOffset,
-    );
-    for (const candidate of sampleEvenly(ordered, MAX_VEHICLES_PER_LINE)) {
+    for (const candidate of sampleEvenly(orderedCandidates(lineMap), MAX_VEHICLES_PER_LINE)) {
       snapshots.push(buildVehicleSnapshot(candidate, daySeconds));
     }
   }
   return snapshots;
+}
+
+/** One line of the complete fleet, including how many vehicles run right now. */
+export interface FleetLineState {
+  line: SoftTransitLine;
+  vehicleCount: number;
+  /** A few representative vehicles; the list never renders thousands of rows. */
+  vehicles: SoftVehicleSnapshot[];
+  nextDepartureAt: string | null;
+}
+
+/**
+ * Computes the complete scheduled fleet for every line in a snapshot. Used by the
+ * Armada tab from the larger fleet snapshot loaded on demand.
+ */
+export function getFleetStates(
+  snapshotLike: Pick<RawScheduleSnapshot, "lines" | "patterns">,
+  nowMs: number,
+  samplePerLine = 3,
+): FleetLineState[] {
+  const lines = snapshotLike.lines.map(toTransitLine);
+  const lineById = new Map(lines.map((line) => [line.id, line] as const));
+  const patterns = compilePatterns(snapshotLike.patterns, lineById);
+  const { groups, daySeconds } = collectCandidates(patterns, nowMs);
+
+  return lines.map((line) => {
+    const lineMap = groups.get(line.id);
+    const ordered = lineMap ? orderedCandidates(lineMap) : [];
+    return {
+      line,
+      vehicleCount: ordered.length,
+      vehicles: sampleEvenly(ordered, samplePerLine).map((candidate) =>
+        buildVehicleSnapshot(candidate, daySeconds),
+      ),
+      nextDepartureAt:
+        ordered.length === 0
+          ? nextDepartureIso(snapshotLike.patterns, line.id, nowMs)
+          : null,
+    };
+  });
 }
 
 export function getVehicleSnapshotById(id: string, nowMs: number): SoftVehicleSnapshot | null {

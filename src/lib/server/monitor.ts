@@ -20,7 +20,7 @@ import type {
 } from "@/types/monitor";
 
 export const MONITOR_DISCLAIMER =
-  "Laporan pengguna adalah klaim komunitas yang belum diverifikasi. Peringatan otomatis berasal dari sumber pihak ketiga (Waze for Cities, TomTom Traffic, PetaBencana.id, dan berita daring) dan dapat terlambat atau tidak lengkap; lokasi peringatan berita adalah perkiraan dari kata kunci judul. Selalu utamakan keselamatan di jalan.";
+  "Laporan pengguna adalah klaim komunitas yang belum diverifikasi. Peringatan otomatis berasal dari sumber pihak ketiga (TomTom Traffic, PetaBencana.id, dan berita daring) dan dapat terlambat atau tidak lengkap; lokasi peringatan berita adalah perkiraan dari kata kunci judul. Selalu utamakan keselamatan di jalan.";
 
 export const REPORT_TTL_MS = 3 * 60 * 60 * 1000;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;

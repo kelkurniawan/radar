@@ -127,6 +127,11 @@ describe("parseTomtomIncidents", () => {
       lat: -6.22,
       lng: 106.82,
       street: "AH2, 2",
+      path: [
+        [106.8, -6.2],
+        [106.82, -6.22],
+        [106.84, -6.24],
+      ],
     });
     expect(alerts[0].description).toContain("Estimasi tundaan 10 menit.");
   });
@@ -358,12 +363,13 @@ describe("getTomtomTraffic", () => {
 describe("TomTom traffic legend row", () => {
   it("replaces the heuristic estimate row with the live TomTom row while active", () => {
     const rows = trafficLegendRows({ response: null, failed: false, tomtomActive: true });
-    expect(rows.map((row) => row.key)).toEqual(["waze", "tomtom"]);
+    expect(rows.map((row) => row.key)).toEqual(["waze", "tomtom", "incident"]);
     const tomtom = rows[1];
     expect(tomtom.label).toBe(TOMTOM_SOURCE_LABEL);
     expect(tomtom.live).toBe(true);
     expect(tomtom.colors).toEqual([...TOMTOM_FLOW_COLORS]);
     expect(rows.some((row) => row.key === "estimate")).toBe(false);
+    expect(rows[2].label).toBe("Ruas macet terdampak");
 
     const fallback = trafficLegendRows({ response: null, failed: false, tomtomActive: false });
     expect(fallback.map((row) => row.key)).toEqual(["waze", "estimate"]);

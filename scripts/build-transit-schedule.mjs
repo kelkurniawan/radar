@@ -18,6 +18,13 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = path.join(ROOT, "src", "lib", "transit", "schedule-snapshot.json");
+const FLEET_OUTPUT = path.join(ROOT, "src", "lib", "transit", "schedule-fleet.json");
+const FEATURED_BUS_ROUTES = new Set([
+  "1", "2", "3", "5", "6", "7", "9", "12", "13",
+  "T31", "B25", "B41", "P11", "S61", "D11",
+  "JAK.79", "JAK.102", "JAK.10", "JAK.107",
+  "6P", "1T", "1B",
+]);
 const CACHE = path.join(ROOT, ".cache", "transit-gtfs");
 
 const FEEDS = {
@@ -472,43 +479,45 @@ const RAIL_LINES = [
   },
 ];
 
-const BUS_ROUTES = [
-  // TransJakarta BRT corridors
-  "1",
-  "2",
-  "3",
-  "5",
-  "6",
-  "7",
-  "9",
-  "12",
-  "13",
-  // Transjabodetabek
-  "T31",
-  "B25",
-  "B41",
-  "P11",
-  "S61",
-  "D11",
-  // JakLingko / Mikrotrans
-  "JAK.79",
-  "JAK.102",
-  "JAK.10",
-  "JAK.107",
-  // Royaltrans
-  "6P",
-  "1T",
-  // Angkutan Umum Integrasi
-  "1B",
+/** Every bus route in the TransJakarta GTFS feed, ordered for the Armada tab. */
+const BUS_ROUTE_ORDER = [
+  "BRT",
+  "Transjabodetabek",
+  "Royaltrans",
+  "Angkutan Umum Integrasi",
+  "Rusun",
+  "Mikrotrans",
+  "Bus Wisata",
 ];
 
 const BUS_NETWORKS = {
   BRT: "TransJakarta",
+  Rusun: "TransJakarta",
+  "Bus Wisata": "TransJakarta",
   Transjabodetabek: "Transjabodetabek",
   Mikrotrans: "JakLingko",
   Royaltrans: "Royaltrans",
   "Angkutan Umum Integrasi": "Bus Integrasi",
 };
+
+function naturalRouteCompare(a, b) {
+  const split = (value) => value.match(/\d+|\D+/g) ?? [value];
+  const left = split(a || "");
+  const right = split(b || "");
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    if (left[index] === undefined) return -1;
+    if (right[index] === undefined) return 1;
+    const leftNumber = /^\d+$/.test(left[index]);
+    const rightNumber = /^\d+$/.test(right[index]);
+    if (leftNumber && rightNumber) {
+      const diff = Number(left[index]) - Number(right[index]);
+      if (diff !== 0) return diff;
+    } else if (left[index] !== right[index]) {
+      return left[index].localeCompare(right[index], "id");
+    }
+  }
+  return 0;
+}
 
 const BUS_FALLBACK_COLORS = [
   "#D4643F",
@@ -770,6 +779,10 @@ function buildPattern(config, group, index, context) {
   const trips = [];
   const freq = [];
   const tripRows = context.stopTimesByTrip;
+  // Guard against layover-like frequency templates: a vehicle cannot stay on a
+  // short corridor for hours. Clamp the trip duration to a slow realistic speed.
+  const pathKm = cumulativeKm(rawPath).at(-1) ?? 0;
+  const maxDurationSec = Math.max(900, (pathKm / (config.mode === "bus" ? 10 : 20)) * 3600);
   for (const trip of group.trips) {
     const mask = serviceMasks.get(trip.service_id);
     if (!mask) continue;
@@ -778,7 +791,7 @@ function buildPattern(config, group, index, context) {
     const start = toSeconds(rows[0].departure_time || rows[0].arrival_time);
     const end = toSeconds(rows[rows.length - 1].arrival_time || rows[rows.length - 1].departure_time);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    const duration = end - start;
+    const duration = Math.min(end - start, maxDurationSec);
     const freqRows = frequenciesByTrip.get(trip.trip_id) ?? [];
     if (freqRows.length > 0) {
       for (const rule of freqRows) {
@@ -904,23 +917,30 @@ for (const config of RAIL_LINES) {
   );
 }
 
-for (let routeIndex = 0; routeIndex < BUS_ROUTES.length; routeIndex += 1) {
-  const routeId = BUS_ROUTES[routeIndex];
+const busRoutes = prepared.tj.feed.routes
+  .filter((route) => BUS_NETWORKS[route.route_desc])
+  .sort(
+    (a, b) =>
+      BUS_ROUTE_ORDER.indexOf(a.route_desc) - BUS_ROUTE_ORDER.indexOf(b.route_desc) ||
+      naturalRouteCompare(a.route_short_name, b.route_short_name) ||
+      String(a.route_id).localeCompare(String(b.route_id), "id"),
+  );
+
+for (let routeIndex = 0; routeIndex < busRoutes.length; routeIndex += 1) {
+  const route = busRoutes[routeIndex];
+  const routeId = route.route_id;
   const data = prepared.tj;
-  const route = data.feed.routes.find((item) => item.route_id === routeId);
-  if (!route) {
-    console.warn(`[transit] skipped bus route ${routeId}: route not found`);
-    continue;
-  }
   const routeTrips = data.feed.trips.filter((trip) => trip.route_id === routeId);
   const groups = selectPatternGroups(buildPatternGroups(routeTrips, data.stopTimesByTrip), "bus");
   const lineId = `tj-${routeId.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const network = BUS_NETWORKS[route.route_desc] ?? "TransJakarta";
   const longName = (route.route_long_name || route.route_short_name || routeId).replace(/\s+-\s+/g, " – ");
   let displayName;
-  if (network === "TransJakarta") displayName = `Koridor ${route.route_short_name} — ${longName}`;
+  if (route.route_desc === "BRT") displayName = `Koridor ${route.route_short_name} — ${longName}`;
+  else if (network === "TransJakarta") displayName = `TransJakarta ${route.route_short_name} — ${longName}`;
   else if (network === "JakLingko") displayName = `Mikrotrans ${route.route_short_name} — ${longName}`;
   else if (network === "Royaltrans") displayName = `Royaltrans ${route.route_short_name} — ${longName}`;
+  else if (network === "Bus Integrasi") displayName = `Bus Integrasi ${route.route_short_name} — ${longName}`;
   else displayName = `${route.route_short_name} — ${longName}`;
   const palette = softPalette(
     route.route_color,
@@ -977,7 +997,7 @@ for (let routeIndex = 0; routeIndex < BUS_ROUTES.length; routeIndex += 1) {
   );
 }
 
-const snapshot = {
+const meta = {
   version: 1,
   generatedAt: new Date().toISOString(),
   note:
@@ -1005,13 +1025,28 @@ const snapshot = {
       note: "Jadwal MRT Jakarta, LRT Jakarta, dan LRT Jabodebek dari komunitas; dapat berbeda dari jadwal resmi operator.",
     },
   ],
-  lines,
-  patterns,
+};
+
+const allSnapshot = { ...meta, lines, patterns };
+const featuredLineIds = new Set(
+  lines
+    .filter((line) => line.mode !== "bus" || FEATURED_BUS_ROUTES.has(line.shortName))
+    .map((line) => line.id),
+);
+const featuredSnapshot = {
+  ...meta,
+  lines: lines.filter((line) => featuredLineIds.has(line.id)),
+  patterns: patterns.filter((pattern) => featuredLineIds.has(pattern.lineId)),
 };
 
 mkdirSync(path.dirname(OUTPUT), { recursive: true });
-writeFileSync(OUTPUT, `${JSON.stringify(snapshot)}\n`, "utf8");
-const sizeKb = Math.round(Buffer.byteLength(JSON.stringify(snapshot)) / 1024);
+writeFileSync(FLEET_OUTPUT, `${JSON.stringify(allSnapshot)}\n`, "utf8");
+writeFileSync(OUTPUT, `${JSON.stringify(featuredSnapshot)}\n`, "utf8");
+const fleetKb = Math.round(Buffer.byteLength(JSON.stringify(allSnapshot)) / 1024);
+const mapKb = Math.round(Buffer.byteLength(JSON.stringify(featuredSnapshot)) / 1024);
 console.log(
-  `[transit] wrote ${path.relative(ROOT, OUTPUT)} (${sizeKb} KB): ${lines.length} lintasan, ${patterns.length} pola`,
+  `[transit] wrote ${path.relative(ROOT, FLEET_OUTPUT)} (${fleetKb} KB): ${lines.length} lintasan, ${patterns.length} pola`,
+);
+console.log(
+  `[transit] wrote ${path.relative(ROOT, OUTPUT)} (${mapKb} KB): ${featuredSnapshot.lines.length} lintasan, ${featuredSnapshot.patterns.length} pola`,
 );

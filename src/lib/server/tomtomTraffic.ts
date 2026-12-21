@@ -198,6 +198,32 @@ function eventDetailLabel(properties: Record<string, unknown>): string {
   return "";
 }
 
+/** Longest usable line from a TomTom LineString/MultiLineString geometry. */
+function incidentPath(geometry: Record<string, unknown>): Array<[number, number]> {
+  const type = stringValue(geometry.type);
+  const raw =
+    type === "LineString"
+      ? [geometry.coordinates]
+      : type === "MultiLineString" && Array.isArray(geometry.coordinates)
+        ? geometry.coordinates
+        : [];
+  let best: Array<[number, number]> = [];
+  for (const candidate of raw) {
+    if (!Array.isArray(candidate)) continue;
+    const line: Array<[number, number]> = [];
+    for (const point of candidate) {
+      if (!Array.isArray(point) || point.length < 2) continue;
+      const lng = numberValue(point[0]);
+      const lat = numberValue(point[1]);
+      if (lng === null || lat === null) continue;
+      line.push([lng, lat]);
+      if (line.length >= 240) break;
+    }
+    if (line.length > best.length) best = line;
+  }
+  return best.length >= 2 ? best : [];
+}
+
 function streetLabel(properties: Record<string, unknown>): string {
   const from = splitRoadCode(stringValue(properties.from)).name;
   const to = splitRoadCode(stringValue(properties.to)).name;
@@ -253,6 +279,7 @@ export function parseTomtomIncidents(payload: unknown, now: Date = new Date()): 
     const toRoad = splitRoadCode(stringValue(properties.to)).name;
     const roadNumbers = roadCodeList(properties);
     const eventDetail = eventDetailLabel(properties);
+    const path = incidentPath(geometry);
 
     byId.set(id, {
       id,
@@ -272,6 +299,7 @@ export function parseTomtomIncidents(payload: unknown, now: Date = new Date()): 
       ...(eventDetail ? { eventDetail } : {}),
       ...(delayMinutes !== null ? { delayMinutes } : {}),
       ...(lengthKm !== null ? { lengthKm } : {}),
+      ...(path.length > 0 ? { path } : {}),
     });
   });
 

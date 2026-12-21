@@ -453,7 +453,9 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
         >
           <option value="all">Semua sumber</option>
           <option value="manual">{SOURCE_LABELS.manual}</option>
-          <option value="waze-feed">{SOURCE_LABELS["waze-feed"]}</option>
+          {wazeFeed?.status === "active" ? (
+            <option value="waze-feed">{SOURCE_LABELS["waze-feed"]}</option>
+          ) : null}
           <option value="tomtom">Lalu lintas otomatis</option>
           <option value="petabencana">{SOURCE_LABELS.petabencana}</option>
           <option value="news">{SOURCE_LABELS.news}</option>
@@ -641,7 +643,8 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
   const armadaTab = (
     <div className="flex flex-col gap-3">
       <p className="text-[11.5px] leading-relaxed text-muted">
-        Dikelompokkan per jaringan. Ketuk baris kendaraan untuk menandai posisinya di peta. Posisi
+        Semua jalur KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, dan Bus
+        Integrasi ada di sini. Ketuk baris kendaraan untuk menandai posisinya di peta. Posisi
         dihitung dari jadwal GTFS dan merupakan estimasi, bukan GPS resmi operator.
       </p>
       <VehicleProgressRail
@@ -691,45 +694,6 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
             status="Aktif"
             tone="ok"
             description="Gaya peta RADAR Soft dan lapisan lalu lintas adalah estimasi berbasis jam sibuk WIB, bukan sensor lapangan atau data resmi operator. Saat TomTom aktif, garis estimasi diganti ubin arus lalu lintas TomTom langsung di peta."
-          />
-          <SourceRow
-            label="Lalu lintas Google Maps"
-            status={snapshot?.sources.googleTrafficLayer ? "Aktif" : "Perlu konfigurasi"}
-            tone={snapshot?.sources.googleTrafficLayer ? "ok" : "warn"}
-            description={
-              snapshot?.sources.googleTrafficLayer
-                ? "Lapisan lalu lintas langsung Google Maps aktif di peta RADAR."
-                : "Opsional. Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY untuk memakai peta dan lapisan lalu lintas Google Maps."
-            }
-          />
-          <SourceRow
-            testId="monitor-source-waze-map"
-            label="Peta Waze"
-            status="Tersedia"
-            tone="ok"
-            description="Peta Waze interaktif dapat dibuka lewat tautan Buka Waze di panel peta (tab baru)."
-          />
-          <SourceRow
-            testId="monitor-source-waze-feed"
-            dataStatus={wazeFeed?.status ?? "not-configured"}
-            label="Feed insiden Waze otomatis"
-            status={
-              wazeFeed?.status === "active"
-                ? "Aktif"
-                : wazeFeed?.status === "error"
-                  ? "Gagal dimuat"
-                  : "Belum dikonfigurasi"
-            }
-            tone={wazeFeed?.status === "active" ? "ok" : wazeFeed?.status === "error" ? "error" : "warn"}
-            description={
-              wazeFeed?.message ??
-              "Set WAZE_FEED_URL (dan WAZE_FEED_TOKEN bila diperlukan) untuk menarik peringatan otomatis."
-            }
-            extra={
-              wazeFeed?.lastFetchedAt
-                ? `Terakhir diambil ${formatClockWib(wazeFeed.lastFetchedAt)}`
-                : undefined
-            }
           />
           <SourceRow
             testId="monitor-source-tomtom"

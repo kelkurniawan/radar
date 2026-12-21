@@ -68,6 +68,8 @@ export interface MonitorAutoAlert {
   delayMinutes?: number;
   /** Affected segment length in kilometres (traffic feeds). */
   lengthKm?: number;
+  /** Polyline of the affected road segment as [lng, lat] pairs (traffic feeds). */
+  path?: Array<[number, number]>;
 }
 
 export interface MonitorFeedStatus {
