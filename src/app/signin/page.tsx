@@ -27,8 +27,8 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
             Masuk ke akunmu
           </h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-            Masuk untuk membuat tumpangan, mengirim permintaan co-ride, dan melihat titik jemput
-            setelah permintaanmu diterima.
+            Masuk untuk membuka panduan wisata Jabodetabek, membuat tumpangan, mengirim permintaan
+            co-ride, dan melihat titik jemput setelah permintaanmu diterima.
           </p>
           <SignInForm nextParam={nextParam} />
           <p className="mt-5 text-center text-[13px] leading-relaxed text-muted">

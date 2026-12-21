@@ -1,0 +1,172 @@
+[
+  {
+    "slug": "arriving-cgk",
+    "icon": "plane",
+    "title": { "id": "Tiba di Bandara Soekarno-Hatta (CGK)", "en": "Arriving at Soekarno-Hatta Airport (CGK)" },
+    "summary": { "id": "Cara keluar dari bandara utama Jakarta menuju pusat kota tanpa mobil sewaan.", "en": "How to get from Jakarta's main airport into the city without a rental car." },
+    "paragraphs": {
+      "id": [
+        "Bandara Soekarno-Hatta memiliki tiga terminal utama yang terhubung dengan Skytrain gratis. Ikuti petunjuk menuju stasiun kereta bandara di Terminal 1, 2, atau 3 untuk naik Kereta Bandara Soekarno-Hatta menuju Stasiun Manggarai atau Sudirman Baru.",
+        "Alternatifnya, gunakan bus Damri atau taksi resmi berargo dari gerai resmi di terminal. Untuk taksi daring, ikuti petunjuk titik jemput khusus di lantai keberangkatan. Hindari tawaran taksi liar di luar terminal dan pastikan argo atau tarif aplikasi sesuai."
+      ],
+      "en": [
+        "Soekarno-Hatta has three main terminals linked by a free Skytrain. Follow signs to the airport rail station at Terminal 1, 2, or 3 to catch the Soekarno-Hatta Airport Train to Manggarai or Sudirman Baru.",
+        "Alternatively, use the Damri bus or an official metered taxi from the authorised counters in the terminal. For ride-hailing, follow signs to the designated pickup points on the departures level. Avoid unofficial taxi touts outside the terminal and confirm the meter or app fare."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "public-transport-101",
+    "icon": "train",
+    "title": { "id": "Dasar Transportasi Umum Jakarta", "en": "Public Transport 101" },
+    "summary": { "id": "Mengenal KRL, MRT, LRT, TransJakarta, dan JakLingko dalam satu bacaan singkat.", "en": "A quick primer on KRL, MRT, LRT, TransJakarta, and JakLingko." },
+    "paragraphs": {
+      "id": [
+        "Jabodetabek dilayani kereta komuter KRL yang menghubungkan Jakarta dengan Bogor, Depok, Tangerang, dan Bekasi, ditambah MRT Jakarta di koridor utara-selatan dan LRT di beberapa koridor. TransJakarta menyediakan bus cepat di jalur khusus, sementara JakLingko dan Transjabodetabek menjangkau kawasan penyangga.",
+        "Gunakan peta digital atau aplikasi transportasi untuk merencanakan rute, tetapi selalu cek jam operasional karena beberapa layanan berhenti lebih awal pada akhir pekan. Saat jam sibuk, antrean di stasiun besar seperti Manggarai dan Sudirman bisa panjang; beri waktu ekstra."
+      ],
+      "en": [
+        "Jabodetabek is served by KRL commuter trains linking Jakarta with Bogor, Depok, Tangerang, and Bekasi, plus the north-south MRT Jakarta line and LRT corridors. TransJakarta runs bus rapid transit on dedicated lanes, while JakLingko and Transjabodetabek reach the outer suburbs.",
+        "Use a digital map or transit app to plan routes, but always check operating hours, as some services stop earlier at weekends. At rush hour, queues at major hubs such as Manggarai and Sudirman can be long; allow extra time."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "payments-emoney-qris",
+    "icon": "wallet",
+    "title": { "id": "Membayar Transportasi: E-Money & QRIS", "en": "Paying for Transport: E-Money & QRIS" },
+    "summary": { "id": "Kartu uang elektronik dan QRIS adalah cara utama membayar bus dan kereta di Jakarta.", "en": "Electronic money cards and QRIS are the main ways to pay for Jakarta's buses and trains." },
+    "paragraphs": {
+      "id": [
+        "Transportasi umum seperti KRL, MRT, LRT, dan TransJakarta memakai kartu uang elektronik (contohnya e-money, Flazz, Brizzi, TapCash) atau aplikasi dompet digital yang terhubung. Isi ulang kartu di stasiun, minimarket, atau gerai bank tertentu.",
+        "Untuk taksi daring, warung, dan banyak toko, QRIS adalah standar pembayaran digital dan bisa dipindai lewat aplikasi bank atau dompet digital di ponsel. Simpan uang tunai kecil untuk pedagang pasar dan angkutan yang belum menerima pembayaran nontunai."
+      ],
+      "en": [
+        "Public transport such as the KRL, MRT, LRT, and TransJakarta uses electronic money cards (for example e-money, Flazz, Brizzi, TapCash) or linked digital wallet apps. Top up cards at stations, convenience stores, or certain bank outlets.",
+        "For ride-hailing, small eateries, and many shops, QRIS is the standard digital payment and can be scanned using a bank or e-wallet app on your phone. Keep small cash for market vendors and transport that does not yet accept cashless payment."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "apps-to-install",
+    "icon": "smartphone",
+    "title": { "id": "Aplikasi yang Perlu Dipasang", "en": "Apps to Install Before You Go" },
+    "summary": { "id": "Aplikasi taksi daring, peta, kereta, dan dompet digital untuk memudahkan perjalanan.", "en": "Ride-hailing, maps, rail, and digital wallet apps to make getting around easier." },
+    "paragraphs": {
+      "id": [
+        "Pasang aplikasi taksi daring seperti Gojek dan Grab untuk mobilitas pintu-ke-pintu, terutama di kawasan yang tidak dilalui transportasi umum. Aplikasi peta seperti Google Maps atau Waze membantu navigasi dan kondisi lalu lintas.",
+        "Untuk kereta, aplikasi resmi operator seperti KAI Access dan aplikasi MRT Jakarta membantu cek jadwal dan rute. Dompet digital seperti GoPay, OVO, DANA, atau ShopeePay memudahkan pembayaran QRIS dan isi ulang kartu transportasi."
+      ],
+      "en": [
+        "Install ride-hailing apps such as Gojek and Grab for door-to-door trips, especially where public transport does not reach. Map apps such as Google Maps or Waze help with navigation and traffic conditions.",
+        "For rail, operator apps such as KAI Access and the MRT Jakarta app help with schedules and routes. Digital wallets such as GoPay, OVO, DANA, or ShopeePay make QRIS payments and transport top-ups easier."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "etiquette-and-safety",
+    "icon": "shield",
+    "title": { "id": "Etiket & Keselamatan Dasar", "en": "Etiquette & Basic Safety" },
+    "summary": { "id": "Kebiasaan sopan dan tips keselamatan praktis saat berkeliling Jabodetabek.", "en": "Polite habits and practical safety tips for getting around Jabodetabek." },
+    "paragraphs": {
+      "id": [
+        "Gunakan tangan kanan saat memberi atau menerima sesuatu, dan kenakan pakaian sopan di tempat ibadah. Di kereta dan bus, beri prioritas pada lansia, ibu hamil, dan penumpang dengan anak kecil, serta jaga barang bawaan di depan saat ramai.",
+        "Gunakan taksi berargo resmi atau taksi daring dan hindari kendaraan tanpa identitas. Simpan nomor darurat 112 di ponsel, dan bila merasa tidak aman di jalan malam, tetap di area terang dan ramai sambil menunggu transportasi."
+      ],
+      "en": [
+        "Use your right hand when giving or receiving, and dress modestly at places of worship. On trains and buses, give priority to elders, pregnant passengers, and those with small children, and keep bags in front of you when crowded.",
+        "Use official metered taxis or ride-hailing and avoid unmarked vehicles. Save the emergency number 112 on your phone, and if you feel unsafe at night, stay in well-lit, busy areas while waiting for transport."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "rainy-season",
+    "icon": "cloud-rain",
+    "title": { "id": "Musim Hujan & Banjir", "en": "Rainy Season & Flooding" },
+    "summary": { "id": "Apa yang perlu diketahui tentang hujan tropis dan banjir musiman di Jabodetabek.", "en": "What to know about tropical downpours and seasonal flooding in Jabodetabek." },
+    "paragraphs": {
+      "id": [
+        "Musim hujan di Jabodetabek umumnya berlangsung sekitar November hingga Maret, dengan hujan lebat sore atau malam. Beberapa ruas jalan dan permukiman di dataran rendah bisa tergenang, sehingga perjalanan memakan waktu lebih lama.",
+        "Sebelum berangkat, cek kondisi lalu lintas dan peringatan banjir di peta live RuteKita yang menggabungkan laporan warga PetaBencana dan berita terkini. Bawa payung atau jas hujan, pakai alas kaki yang sesuai, dan beri ruang waktu ekstra saat hujan turun."
+      ],
+      "en": [
+        "Jabodetabek's rainy season generally runs from around November to March, with heavy afternoon or evening downpours. Some roads and low-lying neighbourhoods can flood, making journeys slower.",
+        "Before setting out, check traffic and flood alerts on RuteKita's live map, which combines PetaBencana citizen reports and current news. Carry an umbrella or raincoat, wear suitable footwear, and allow extra travel time when rain hits."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "peak-hours",
+    "icon": "users",
+    "title": { "id": "Jam Sibuk & Keramaian", "en": "Peak Hours & Crowds" },
+    "summary": { "id": "Kapan kereta dan jalan raya paling padat, dan cara menghindarinya.", "en": "When trains and roads are busiest, and how to avoid the crush." },
+    "paragraphs": {
+      "id": [
+        "Hari kerja di Jakarta padat pada pagi sekitar pukul 06.30–09.30 dan sore hingga malam sekitar pukul 16.00–19.30. Kereta KRL dan bus TransJakarta di koridor utama bisa sangat penuh, terutama di stasiun pertukaran seperti Manggarai dan Sudirman.",
+        "Bila memungkinkan, jadwalkan perjalanan wisata di luar jam sibuk atau mulailah lebih pagi. Akhir pekan cenderung lebih santai untuk kereta, tetapi kawasan wisata, mal, dan jalur Puncak justru ramai oleh keluarga."
+      ],
+      "en": [
+        "Jakarta's weekdays are congested in the morning around 6:30–9:30 am and from late afternoon to evening around 4:00–7:30 pm. KRL trains and TransJakarta buses on main corridors can be packed, especially at interchange hubs like Manggarai and Sudirman.",
+        "If you can, schedule sightseeing outside rush hours or start earlier. Weekends are calmer on the trains, but attractions, malls, and the Puncak road fill with families."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "halal-food",
+    "icon": "utensils",
+    "title": { "id": "Makanan Halal & Pilihan Diet", "en": "Halal Food & Dietary Needs" },
+    "summary": { "id": "Menemukan restoran halal, vegetarian, dan pilihan makan malam di kota.", "en": "Finding halal, vegetarian, and varied dining options around the city." },
+    "paragraphs": {
+      "id": [
+        "Sebagian besar restoran di Jabodetabek bersertifikat halal atau dikelola muslim, dengan label halal yang mudah dikenali di gerai dan kemasan. Masakan Indonesia, Melayu, dan Timur Tengah umumnya mudah ditemukan di mal dan pusat kuliner.",
+        "Wisatawan vegetarian dapat menemukan pilihan di restoran India, Asia, dan kafe sehat, meskipun makanan tradisional sering memakai terasi atau kaldu daging. Restoran non-halal terkonsentrasi di kawasan tertentu seperti pecinan dan distrik hiburan malam."
+      ],
+      "en": [
+        "Most restaurants in Jabodetabek are halal-certified or Muslim-run, with recognisable halal labels on shopfronts and packaging. Indonesian, Malay, and Middle Eastern dishes are widely available in malls and food hubs.",
+        "Vegetarian travellers can find options at Indian, Asian, and health-focused cafes, though traditional dishes often use shrimp paste or meat stock. Non-halal restaurants are concentrated in certain districts such as Chinatown and nightlife areas."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "connectivity-sim",
+    "icon": "signal",
+    "title": { "id": "Internet, SIM & eSIM", "en": "Internet, SIM Cards & eSIM" },
+    "summary": { "id": "Cara tetap terhubung dengan data seluler selama di Indonesia.", "en": "How to stay connected with mobile data while in Indonesia." },
+    "paragraphs": {
+      "id": [
+        "Wisatawan dapat membeli kartu SIM lokal di bandara dan pusat perbelanjaan, atau memakai eSIM internasional bila ponsel mendukung. Operator besar seperti Telkomsel, Indosat Ooredoo Hutchison, dan XL Axiata menawarkan paket data untuk berbagai masa tinggal.",
+        "Sinyal seluler umumnya baik di kota dan stasiun, tetapi bisa melemah di pulau-pulau Kepulauan Seribu atau pegunungan Puncak. Simpan peta offline dan nomor penting sebelum berangkat ke area dengan jangkauan terbatas."
+      ],
+      "en": [
+        "Travellers can buy a local SIM at airports and malls, or use an international eSIM if their phone supports it. Major operators such as Telkomsel, Indosat Ooredoo Hutchison, and XL Axiata offer data packages for different lengths of stay.",
+        "Mobile signal is generally good in cities and stations, but can weaken on the Thousand Islands or around Puncak. Keep offline maps and important phone numbers before heading to areas with limited coverage."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  },
+  {
+    "slug": "emergency-health",
+    "icon": "shield",
+    "title": { "id": "Darurat & Kesehatan", "en": "Emergencies & Health" },
+    "summary": { "id": "Nomor darurat, rumah sakit, dan apotek yang perlu diketahui wisatawan.", "en": "Emergency numbers, hospitals, and pharmacies travellers should know." },
+    "paragraphs": {
+      "id": [
+        "Nomor darurat nasional Indonesia adalah 112, yang terhubung ke layanan polisi, ambulans, dan pemadam kebakaran. Untuk kondisi medis non-darurat, kunjungi klinik atau rumah sakit swasta di sekitar area tempat Anda menginap.",
+        "Apotek seperti Apotek K-24 banyak buka hingga malam di kota-kota besar. Wisatawan dianjurkan memiliki asuransi perjalanan yang mencakup perawatan medis, karena biaya rumah sakit internasional bisa tinggi tanpa penjaminan."
+      ],
+      "en": [
+        "Indonesia's national emergency number is 112, which connects to police, ambulance, and fire services. For non-urgent medical care, visit a clinic or private hospital near where you are staying.",
+        "Pharmacies such as Apotek K-24 often stay open late in big cities. Travellers are advised to carry travel insurance that covers medical care, as international hospital bills can be high without cover."
+      ]
+    },
+    "lastVerified": "2026-12-19"
+  }
+]

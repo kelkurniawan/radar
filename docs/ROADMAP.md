@@ -2,7 +2,7 @@
 
 RuteKita exists to make it easier to move around Jabodetabek without a car — connecting ride-hailing, taxis, KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, and park-and-ride into one comparison, plus a live picture of disruptions. The roadmap below is a living list; open an issue or start a discussion if you want to own one of these.
 
-## Shipped (Passes 1–11)
+## Shipped (Passes 1–12)
 
 - [x] Route discovery with 13–15 options per search, fares in IDR, optimal-route scoring
 - [x] Ride-hailing app handoff (mobile app links, desktop web links, copy fallback)
@@ -14,27 +14,29 @@ RuteKita exists to make it easier to move around Jabodetabek without a car — c
 - [x] Indonesian street-address parsing, scheduled trips, in-app reminders
 - [x] PetaBencana.id citizen reports, six Indonesian news RSS feeds, lazy official X timeline
 - [x] TomTom Traffic live road incidents and flow tiles on the live map (optional free-tier key, server-side proxy, © TomTom attribution)
+- [x] Sign-in-gated bilingual Jabodetabek guidebook (Pass 12): 50 curated places across six regions, search/filter/list-map views, detail pages with nearest public transport, `/routes?to=<slug>` handoff, 10 visitor-basics articles, ID/EN toggle
 
 ## Next up
 
 ### 1. Persistent database for hosted deployments
 
-On Vercel the local JSON file store (`.data/rutekita-store.json`) does not survive between serverless requests, so accounts, co-ride posts/requests, community reports, and server-side scheduled trips are demo-only there. Add a storage adapter (for example PostgreSQL/Neon or an Upstash/Vercel KV-compatible service on its free tier) behind the existing store interface in `src/lib/server/store.ts`, selected by `DATABASE_URL`, while keeping the file store as the zero-config local default. Add migrations or schema initialisation and tests that run against the adapter or an in-memory double.
+On Vercel the local JSON file store (`.data/rutekita-store.json`) does not survive between serverless requests, so accounts, co-ride posts/requests, community reports, and server-side scheduled trips are demo-only there — and the sign-in-gated guidebook depends on those accounts. Add a storage adapter (for example PostgreSQL/Neon or an Upstash/Vercel KV-compatible service on its free tier) behind the existing store interface in `src/lib/server/store.ts`, selected by `DATABASE_URL`, while keeping the file store as the zero-config local default. Add migrations or schema initialisation and tests that run against the adapter or an in-memory double.
 
 ### 2. Multi-location trips
 
 Support planning with more than one place — chained A → B → C legs, one origin with several destinations, or up to 10 stops via OSRM waypoints — without breaking the current single-pair flow. Scope is not yet decided (see the open issue when filed).
 
-### 3. Tourist & newcomer guidebook for Jabodetabek
+### 3. Tourist & newcomer guidebook — Phase D follow-ups
 
-> **The long-term hope:** turn RuteKita into a guide for visitors and new residents, not only a commuter tool. **Requirements plan:** [GUIDEBOOK_PLAN.md](GUIDEBOOK_PLAN.md) — new `Panduan` tab, curated bilingual dataset across all Jabodetabek, OpenStreetMap coordinates, and "Cara ke sini" handoff into the route planner.
+> **Shipped in Pass 12 (Phases A–C):** the sign-in-gated `Panduan` tab now covers 50 curated bilingual places across all six Jabodetabek regions, list/map browsing with search and filters, detail pages with nearest public transport, `/routes?to=<slug>` handoff into the planner, and 10 visitor-basics articles. **Plan:** [GUIDEBOOK_PLAN.md](GUIDEBOOK_PLAN.md).
 
-Ideas to explore (not started):
+Ideas for the next phase (not started):
 
-- Curated places for sightseeing, food, and accommodation, layered onto the same map and place search
-- How to get there from the airport / stations by KRL, MRT, LRT, TransJakarta, and ride-hailing, with realistic time and fare estimates
-- Visitor basics: payment options (e.g. e-money cards, QRIS), etiquette, peak-hour warnings, safety and weather/disruption alerts
+- Saved places and simple itineraries (guest `localStorage`, then server after the database adapter)
+- Contributor workflow: issue template, `lastVerified` staleness report, and optional editorial "RuteKita pick" badge
+- Licensed or Wikimedia photos with credit, replacing text-only place cards where useful
 - Multi-day or half-day itineraries that reuse the route planner
+- Places near a station or route inside `/routes`, and live alerts surfaced near a guide place
 - Open, attributed data sources (OpenStreetMap, official tourism boards) with clear provenance — never copied reviews or scraped listings
 
 ### 4. More official alert sources

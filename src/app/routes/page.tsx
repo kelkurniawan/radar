@@ -4,8 +4,10 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { COMMUTER_LOCATIONS, QUICK_SAMPLES } from "@/lib/engine/locations";
 import { searchRoutesLive } from "@/lib/engine/live";
-import { searchRoutes } from "@/lib/engine/search";
-import type { RouteSearchResponse } from "@/types/commute";
+import { searchRoutes, searchRoutesWithContext } from "@/lib/engine/search";
+import { getPlaceBySlug, guidePlaceToPlaceInput } from "@/lib/guidebook/data";
+import { locationFromPlaceInput } from "@/lib/server/geocode";
+import type { RouteSearchRequest, RouteSearchResponse } from "@/types/commute";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -14,17 +16,39 @@ export const metadata: Metadata = {
     "Bandingkan 5–15 opsi rute dan akomodasi di Jabodetabek dengan estimasi tarif, waktu tempuh, dan panduan peta.",
 };
 
-export default async function RoutesPage() {
+export default async function RoutesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ to?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const rawTo = Array.isArray(params.to) ? params.to[0] : params.to;
+  const toSlug = rawTo?.trim();
+  const guidePlace = toSlug ? getPlaceBySlug(toSlug) : undefined;
+  const guideDestination = guidePlace
+    ? locationFromPlaceInput(guidePlaceToPlaceInput(guidePlace))
+    : null;
+
   const sample = QUICK_SAMPLES[0];
-  const request = { originId: sample.originId, destinationId: sample.destinationId };
+  const request: RouteSearchRequest =
+    guidePlace && guideDestination
+      ? { originId: sample.originId, destinationPlace: guidePlaceToPlaceInput(guidePlace) }
+      : { originId: sample.originId, destinationId: sample.destinationId };
 
   let initialResult: RouteSearchResponse;
   try {
     initialResult = await searchRoutesLive(request);
   } catch {
     // Live routing or geocoding is unavailable: render the offline estimate.
-    initialResult = searchRoutes(request);
+    initialResult = guideDestination
+      ? searchRoutesWithContext(request, undefined, { destination: guideDestination })
+      : searchRoutes(request);
   }
+
+  const guideNotice =
+    toSlug && !guidePlace
+      ? "Tujuan dari Panduan tidak ditemukan. Menampilkan rute contoh — pilih tujuan secara manual."
+      : null;
 
   return (
     <div className="rk-paper flex min-h-dvh flex-col">
@@ -34,6 +58,7 @@ export default async function RoutesPage() {
           initialResult={initialResult}
           locations={COMMUTER_LOCATIONS}
           samples={QUICK_SAMPLES}
+          guideNotice={guideNotice}
         />
       </main>
       <SiteFooter />

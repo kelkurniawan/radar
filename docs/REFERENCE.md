@@ -4,7 +4,7 @@
 
 ## Project summary
 
-A focused, mobile-first route-discovery web app for Jabodetabek commuters: the landing screen (`/`) is a live monitoring map of road conditions, incidents, transit lines, and public-transport vehicle progress estimated from real GTFS schedules, while `/routes` lets you search an origin and destination by street address, compare 5–15 route and accommodation options (ride-hailing, metered taxis, KRL, TransJakarta, and combinations), inspect estimated fares and travel times, hand off ride-hailing trips to provider apps, and arrange co-rides with other commuters.
+A focused, mobile-first route-discovery web app for Jabodetabek commuters: the landing screen (`/`) is a live monitoring map of road conditions, incidents, transit lines, and public-transport vehicle progress estimated from real GTFS schedules, while `/routes` lets you search an origin and destination by street address, compare 5–15 route and accommodation options (ride-hailing, metered taxis, KRL, TransJakarta, and combinations), inspect estimated fares and travel times, hand off ride-hailing trips to provider apps, and arrange co-rides with other commuters. A sign-in-gated, bilingual Jabodetabek guidebook (`/guidebook`) adds 50 curated sightseeing, food, and accommodation places across six regions, visitor basics, and one-tap handoff into the route planner.
 
 The live map uses a friendly, illustrated **RuteKita Soft** visual language (pastel map, rounded icons, gentle alert signs) designed to translate cleanly into a mobile app. Public-transport positions come from GTFS Schedule timetables (KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, Bus Integrasi) and are clearly labelled as schedule estimates — not official operator GPS or live sensors. Ride-hailing platforms (Gojek, Grab, inDrive, SMDrives) are never live-tracked; they only appear in route search and app handoff.
 
@@ -110,6 +110,18 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**, following
 - **Monitor integration** — `getMonitorSnapshot` merges TomTom alerts with Waze/PetaBencana/news, and `sources.tomtom` reports `not-configured` / `active` / `error` with message and last fetch time. The monitor adds the **Feed lalu lintas TomTom** source row (with `© TomTom` attribution and fetch time when configured), a `tomtom` option in the source filter, and includes TomTom in the disclaimer. A failed refresh keeps the estimate, reports "Gagal dimuat", and retains the last good alerts.
 - **Configuration** — optional server-only `TOMTOM_API_KEY` (never `NEXT_PUBLIC_`) in `.env.local` and deployment environment variables; free key from https://developer.tomtom.com/. TomTom recommends its newer Orbis v2 API for new integrations, but v5/v4 remain documented and are used here.
 
+### Pass 12 — Sign-in-gated bilingual Jabodetabek guidebook
+
+- **Auth-gated guidebook pages** — `/guidebook`, `/guidebook/[slug]`, and `/guidebook/panduan` call `getCurrentUserFromCookies()` and redirect signed-out visitors to `/signin?next=<encoded path>`; sign-in or sign-up returns to the requested page. The pages are `force-dynamic` because they read the session cookie and the guide language cookie. Unknown place slugs return 404.
+- **Dataset and validation** — `src/content/guidebook/places.json` holds 50 bilingual places (26 sightseeing, 13 food, 11 accommodation) across Jakarta, Bogor, Depok, Tangerang, Bekasi, and Kepulauan Seribu. `basics.json` holds 10 bilingual practical articles: `arriving-cgk`, `public-transport-101`, `payments-emoney-qris`, `apps-to-install`, `etiquette-and-safety`, `rainy-season`, `peak-hours`, `halal-food`, `connectivity-sim`, and `emergency-health`. `scripts/validate-guidebook.mjs` checks counts, unique slugs, region/category coverage, both languages, Jabodetabek bounds, `lastVerified`, and rejects broken records; `tests/guidebook.test.ts` runs it.
+- **Taxonomy and helpers** — `src/content/guidebook/taxonomy.ts` defines categories, six regions (including `Kepulauan Seribu` → `Thousand Islands` in English), price bands, and category accent colours. `src/lib/guidebook/data.ts` loads the bundled JSON and exposes `getAllPlaces`, `getAllBasics`, `getPlaceBySlug`, `getBasicsBySlug`, `nearestTransit` (nearest GTFS stations/stops with line, distance, and walking estimate at 4.5 km/h, max 4 km, limit 5), `nearbyPlaces` (same-category/region scoring, limit 4), and `guidePlaceToPlaceInput` (route-planner place with id `geo:guide:<slug>`). `filter.ts` performs case/accent-insensitive bilingual search plus category/region filters; `lang.ts`/`langShared.ts` read and write the `rutekita.guide.lang` cookie (`id` default, `en` persisted for 1 year); `ui.ts` holds guide-only ID/EN copy.
+- **Browse UI** — `GuidebookApp` renders the hero, language toggle, search input, category and region filter chips (horizontally scrollable), result count, reset, empty state with reset, list/map toggle, and basics cards. Place cards show the localized region label. `GuideMap` uses MapLibre with `/map/soft-style.json`, category-coloured markers, `data-status` (`loading`/`ready`/`failed`), a schematic fallback, and a 10 s load timeout; compact cards sit beside the map and stay in sync with the selected marker. The existing `public/maplibre-gl-worker.mjs` worker is reused.
+- **Detail page** — `src/app/guidebook/[slug]/page.tsx` shows localized title/area/category, summary, description, tips, hours, price band, accessibility labels, last verified date, transport note, official and source links, nearby places, a MapLibre map, and the **Cara ke sini** block with nearest public transport (labelled as an estimate) and **Buka di Cari rute** → `/routes?to=<slug>`. `generateMetadata` localizes the title and description.
+- **Route planner handoff** — `/routes?to=<slug>` resolves the guide place server-side, converts it via `guidePlaceToPlaceInput` and `locationFromPlaceInput`, and passes `destinationPlace` into the route request (live routing, falling back to the offline engine). The planner prefills the destination input and returns normal options. An unknown `to` slug renders an inline `route-guide-notice` and falls back to the sample route. Existing Pass 1–11 planner flows are unchanged.
+- **Visitor basics** — `/guidebook/panduan` renders the 10 anchored bilingual articles with the shared language toggle and a back link to the guide.
+- **Navigation** — `PrimaryNav` adds the fifth bottom-tab item **Panduan** (`nav-guidebook`, Compass icon) and switches to a five-column grid; verified at 390px without overflow.
+- **Auth copy** — the sign-in and sign-up pages now mention opening the Jabodetabek guidebook alongside co-ride.
+
 ### Not included (out of documented scope)
 
 - Live tracking inside Gojek, Grab, inDrive, or SMDrives — those platforms are excluded from live tracking and appear only in route search and app handoff; in-app chat; payments; production database; email verification/password reset.
@@ -123,7 +135,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — the landing screen is the live soft map; route planning lives at `/routes` and scheduled trips at `/scheduled`. The app works without any environment variables: route search uses keyless OpenStreetMap geocoding (Photon) and road routing (OSRM with a Valhalla fallback) and degrades to the offline heuristic when those services are unreachable, route maps use MapLibre + OpenFreeMap with the local RuteKita Soft style, transit schedules are bundled from `src/lib/transit/schedule-snapshot.json`, data persists to the local file store, and a local auth secret is auto-generated.
+Open [http://localhost:3000](http://localhost:3000) — the landing screen is the live soft map; route planning lives at `/routes`, scheduled trips at `/scheduled`, and the sign-in-gated bilingual guidebook at `/guidebook` (with visitor basics at `/guidebook/panduan`). The app works without any environment variables: route search uses keyless OpenStreetMap geocoding (Photon) and road routing (OSRM with a Valhalla fallback) and degrades to the offline heuristic when those services are unreachable, route maps use MapLibre + OpenFreeMap with the local RuteKita Soft style, transit schedules are bundled from `src/lib/transit/schedule-snapshot.json`, data persists to the local file store, and a local auth secret is auto-generated.
 
 Optional configuration:
 
@@ -156,7 +168,8 @@ npm run start -- --hostname 127.0.0.1 --port 3000
 | `npm run start` | Start the production server |
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run sync:transit` | Rebuild `src/lib/transit/schedule-snapshot.json` from public GTFS feeds (cached under `.cache/transit-gtfs`) |
-| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, co-ride, monitor, TomTom feed/tile proxy, GTFS schedule network/style) |
+| `node scripts/validate-guidebook.mjs` | Validate the bundled guidebook dataset (50 places, 10 basics, bilingual fields, bounds, slugs) |
+| `npm test` | Vitest unit tests (engine, API handlers, handoff, auth, co-ride, monitor, TomTom feed/tile proxy, GTFS schedule network/style, guidebook dataset/search/helpers) |
 | `npm run test:e2e` | Playwright browser tests using installed Google Chrome (starts dev server on port 3100) |
 | `postinstall` | Copies the installed MapLibre worker to `public/maplibre-gl-worker.mjs` |
 
@@ -169,6 +182,9 @@ src/
     routes/page.tsx                  Route planner and results
     signin/, signup/                 Auth pages (redirect signed-in users)
     coride/page.tsx                  Co-ride board (gate when signed out)
+    guidebook/page.tsx               Guidebook browse (auth-gated; search, filters, list/map)
+    guidebook/[slug]/page.tsx        Guidebook place detail + "Cara ke sini" (auth-gated)
+    guidebook/panduan/page.tsx       Guidebook visitor basics articles (auth-gated)
     scheduled/page.tsx               Scheduled trips list
     monitor/page.tsx                 Legacy redirect to /
     api/routes/search/route.ts       POST /api/routes/search
@@ -186,7 +202,7 @@ src/
     layout.tsx, globals.css          Fonts, theme tokens, base styles, soft badge/marker styles
   components/
     CommuterApp.tsx                  Client orchestration, fetch lifecycle, selection, sorting
-    PrimaryNav.tsx                   Global bottom tab bar (Peta, Rute, Co-ride, Jadwal)
+    PrimaryNav.tsx                   Global bottom tab bar (Peta, Rute, Panduan, Co-ride, Jadwal)
     SearchPanel.tsx, LocationCombobox.tsx (curated + live OpenStreetMap lookup)
     RouteList.tsx, RouteCard.tsx     Results, cards, badges, leg timeline, schedule action
     RouteHandoff.tsx                 Handoff panel, clipboard fallback, disclosure
@@ -200,6 +216,7 @@ src/
     SiteHeader.tsx, AuthNav.tsx      Server-rendered session-aware navigation
     auth/                            Sign-in/sign-up forms, styles, safe next-URL guard
     coride/                          CoRideBoard, CoRideGate, WIB formatting helpers
+    guidebook/                       GuidebookApp, GuideMap, GuideLangToggle
   lib/
     engine/locations.ts              52 Jabodetabek locations, quick samples, resolver
     engine/search.ts                 Deterministic routing, fare, traffic, scoring engine (+ real-data context)
@@ -224,13 +241,19 @@ src/
     server/coride.ts                 WIB time parsing, filters, privacy rules, co-ride mutations
     server/monitor.ts                Report validation/TTL/caps, Waze feed parsing/cache, snapshot
     server/http.ts                   JSON responses, body parsing, API error helpers
-  types/                             commute.ts, auth.ts, coride.ts, monitor.ts, scheduled.ts, traffic.ts
+    guidebook/data.ts                Dataset loaders, nearestTransit, nearbyPlaces, route placeholder input
+    guidebook/filter.ts              Bilingual free-text search + category/region filtering
+    guidebook/lang.ts, langShared.ts Guide language cookie + normalization
+    guidebook/ui.ts                  Guidebook ID/EN UI strings
+  content/guidebook/                 places.json (50 places), basics.json (10 articles), taxonomy.ts
+  types/                             commute.ts, auth.ts, coride.ts, monitor.ts, scheduled.ts, traffic.ts, guidebook.ts
 public/
   map/soft-style.json                RuteKita Soft MapLibre style (OpenFreeMap vector tiles)
   maplibre-gl-worker.mjs             MapLibre worker copied by postinstall
 scripts/
   sync-maplibre-worker.mjs           Copies MapLibre's worker bundle to public/ on postinstall
   build-transit-schedule.mjs         Downloads/parses GTFS feeds into src/lib/transit/schedule-snapshot.json
+  validate-guidebook.mjs             Validates guidebook places/basics dataset
 tests/
   routes.test.ts                     Engine + search API unit suite
   hardening.test.ts                  Exhaustive pair sweep, time/API edge cases (Pass 1 QA)
@@ -245,12 +268,14 @@ tests/
   mapGeometry.test.ts                Route shadow grouping, path helpers, badge placement, fit padding
   monitorRoads.test.ts               Waze jam colours/GeoJSON, payload normalisation, honest traffic labels
   tomtomTraffic.test.ts              TomTom incident mapping, tile URLs/proxy, cache/errors, snapshot + legend
+  guidebook.test.ts                  Guidebook validation, filtering/search, language, transit/nearby, route handoff
 e2e/
   pass1.spec.ts, hardening.spec.ts   Pass 1 browser flows (desktop + mobile)
   pass2.spec.ts                      Handoff + badges flows (desktop + mobile)
   pass3.spec.ts                      Two-browser auth/co-ride privacy lifecycle + gate
   pass4.spec.ts                      Live soft map landing, vehicles/layers, offline fallback, mobile nav
   pass10.spec.ts, pass11.spec.ts     PetaBencana/news/X panel; TomTom unconfigured + active feed/legend/tile proxy
+  guidebook.spec.ts                  Guidebook gate, signup/browse/search/filter/map/language/detail/route prefill/basics, 390px overflow
 ```
 
 ### Search API
@@ -348,9 +373,11 @@ Reports are active for 3 hours (`REPORT_TTL_MS`); resolved/expired records older
 ## Verification
 
 - `npm run typecheck` — clean
-- `npm test` — 223/223 passing across 14 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/co-ride/privacy/concurrency, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config, and Pass 11 TomTom incident mapping/filter/cap, split-bbox coverage/merge/dedupe, tile URL validation, cached fetch/error/stale behavior, snapshot merge, legend swap, and tile proxy route). No test touches the network: every remote call is injected or stubbed.
+- `npm test` — 237/237 passing across 15 files (Pass 1 engine/API + exhaustive ordered-pair sweep, Pass 2 handoff/badges logic, Pass 3 auth/co-ride/privacy/concurrency, Pass 4 monitor rules/Waze feed/cache, Pass 7 GTFS schedule network/vehicle resolver/traffic levels plus soft style/icons, Pass 8 live engine/place search/road routing, scheduled trips API and reminder rules, Pass 9 Indonesian address parsing + merged Photon/Nominatim search, Waze jam parsing/cache, map geometry, Pass 10 PetaBencana parsing/fetch/cache, RSS parsing/classification/location mapping, news feed merge/failure handling, monitor snapshot merge with injected fetch, and social-account config, Pass 11 TomTom incident mapping/filter/cap, split-bbox coverage/merge/dedupe, tile URL validation, cached fetch/error/stale behavior, snapshot merge, legend swap, and tile proxy route, and Pass 12 guidebook dataset validation, bilingual filtering/search, language normalization, nearest transit/nearby helpers, and route planner place input). No test touches the network: every remote call is injected or stubbed.
 - `npm run build` — production build succeeds (all routes dynamic because the root layout resolves the session for the guest/account split)
-- `npm run test:e2e` — 27/27 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 + 4 Pass 4 live soft map landing, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow + 2 Pass 11 TomTom unconfigured state and mocked active feed/legend/tile proxy flows)
+- `npm run test:e2e` — 30/30 passing (5 Pass 1 + 5 hardening + 8 Pass 2 desktop/mobile + 2 Pass 3 + 4 Pass 4 live soft map landing, schedule vehicles/layers/3D/external Waze link, offline fallback, mobile-first navigation + 1 Pass 10 PetaBencana/news cards, source chips, approximate-location chip, headline/outlet links, map detail, source filters, lazy X panel, and mobile overflow + 2 Pass 11 TomTom unconfigured state and mocked active feed/legend/tile proxy flows + 3 Pass 12 auth gate, guidebook signup/browse/search/filter/map/language/detail/route prefill/basics flow, and 390px mobile overflow checks)
+
+Pass 12 was verified with 14 unit tests, 3 new Playwright tests, and a Chrome run against a local production build at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). Signed out, `/guidebook`, `/guidebook/monas`, and `/guidebook/panduan` redirected to `/signin?next=…` and rendered no guide content. Sign-up returned to `/guidebook`, which listed 50 cards; search "monas" narrowed to 1 card; Kuliner showed 13 places and Kuliner + Jakarta 8; reset restored 50. Map view reached `data-status="ready"` with 50 markers; the EN toggle persisted `rutekita.guide.lang=en`, rendered "Thousand Islands" for Kepulauan Seribu (3 cards), and switched the Monas detail heading to "National Monument (Monas)" with 5 nearest-transit entries and 4 nearby cards. **Buka di Cari rute** opened `/routes?to=monas` with destination prefilled to "National Monument (Monas)" and 15 route options; an unknown slug showed the inline notice; `/guidebook/panduan` showed 10 articles. On mobile 390×844, the 50-card list, map (50 markers), detail, and basics pages all reported zero horizontal overflow and the five-tab nav fit within the viewport. Both runs produced zero console errors and zero page errors. The e2e suite mocks `/map/soft-style.json` for deterministic map assertions.
 
 Pass 11 was verified with 21 unit tests and Playwright in Google Chrome at 1440×1000 and 390×844 (iPhone user agent, touch, DPR 3). With `TOMTOM_API_KEY` unset, the real server reported **Belum dikonfigurasi**, kept the estimate legend, offered the TomTom source-filter option, produced no TomTom alert cards or markers, and made zero `/api/traffic/tomtom/` tile requests. With a mocked active snapshot and PNG tile route, the source row showed **Aktif**, `© TomTom`, and the fetch time; the legend swapped to **Arus lalu lintas TomTom · live** (`data-live="true"`) with no estimate row; the TomTom alert card/marker and source filter worked; and the map fetched tiles only through `/api/traffic/tomtom/:z/:x/:y`, never `api.tomtom.com`, with zero console/page errors and zero horizontal overflow. The live TomTom endpoints were also exercised with a real free-tier key supplied via `.env.local` (not committed): both split bboxes returned HTTP 200 (999 raw incidents merged and capped to the newest 150), and the `relative0` flow tile returned a 200 PNG through the real API. No `TOMTOM_API_KEY` is stored in the repository; add a free key locally and on Vercel to activate it.
 

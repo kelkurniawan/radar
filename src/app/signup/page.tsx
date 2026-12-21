@@ -27,8 +27,8 @@ export default async function SignUpPage({ searchParams }: SignUpPageProps) {
             Buat akun baru
           </h1>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-            Akun diperlukan untuk membuat atau ikut co-ride. Detail alamat jemput dan antar tetap
-            privat sampai permintaan co-ride diterima.
+            Akun diperlukan untuk membuka panduan wisata Jabodetabek serta membuat atau ikut
+            co-ride. Detail alamat jemput dan antar tetap privat sampai permintaan co-ride diterima.
           </p>
           <SignUpForm nextParam={nextParam} />
           <p className="mt-5 text-center text-[13px] leading-relaxed text-muted">

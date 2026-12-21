@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Info } from "lucide-react";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Hero } from "@/components/Hero";
 import { MapPlaceholder } from "@/components/MapPlaceholder";
@@ -27,6 +28,7 @@ export interface CommuterAppProps {
   initialResult: RouteSearchResponse;
   locations: readonly CommuterLocation[];
   samples: readonly QuickSample[];
+  guideNotice?: string | null;
 }
 
 interface FieldState {
@@ -103,7 +105,12 @@ function readApiError(payload: unknown): ApiErrorBody["error"] | null {
   return { code, message, field: validField };
 }
 
-export function CommuterApp({ initialResult, locations, samples }: CommuterAppProps) {
+export function CommuterApp({
+  initialResult,
+  locations,
+  samples,
+  guideNotice = null,
+}: CommuterAppProps) {
   const [origin, setOrigin] = useState<FieldState>(() => fieldFromLocation(initialResult.origin));
   const [destination, setDestination] = useState<FieldState>(() =>
     fieldFromLocation(initialResult.destination),
@@ -309,6 +316,18 @@ export function CommuterApp({ initialResult, locations, samples }: CommuterAppPr
   return (
     <div data-testid="commuter-app" className="flex flex-1 flex-col">
       <Hero />
+
+      {guideNotice ? (
+        <section className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
+          <p
+            data-testid="route-guide-notice"
+            className="mt-3 flex items-start gap-2 rounded-[16px] border border-amber/60 bg-amber/15 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-ink/85"
+          >
+            <Info className="mt-0.5 size-3.5 shrink-0 text-amber" strokeWidth={2.4} aria-hidden="true" />
+            <span className="min-w-0">{guideNotice}</span>
+          </p>
+        </section>
+      ) : null}
 
       <section
         aria-label="Pencarian rute"

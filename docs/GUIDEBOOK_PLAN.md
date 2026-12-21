@@ -1,6 +1,8 @@
 # Guidebook for Visitors & Newcomers — Requirements Plan
 
-Status: **planned, not implemented** · Owner: RuteKita maintainers · Created 2026-12-16
+Status: **Phases A–C shipped in Pass 12 (sign-in-gated guidebook); Phase D open** · Owner: RuteKita maintainers · Created 2026-12-16
+
+> **Implementation note (2026-12-21):** the guidebook is live behind the same accounts as co-ride (`/guidebook`, `/guidebook/[slug]`, `/guidebook/panduan` redirect signed-out visitors to `/signin?next=…`). The seed dataset contains 50 places across all six regions (26 sightseeing, 13 food, 11 accommodation) and 10 visitor-basics articles, all bilingual ID/EN. Phases A–C are implemented with schema validation, search/filter/map browsing, detail pages with nearest GTFS transit, `/routes?to=<slug>` destination prefill, and `rutekita.guide.lang` cookie persistence. Phase D items and the open content questions in §13 remain to confirm.
 
 ## 1. Purpose
 
@@ -163,25 +165,25 @@ Explicitly excluded: Google/TripAdvisor/Foursquare review text or ratings, scrap
 
 Each phase ends with typecheck, unit tests, production build, E2E (Playwright, Chrome), and a Chrome check at 1440×1000 and 360–390px with no overflow.
 
-### Phase A — Content foundation (seed dataset across all Jabodetabek)
+### Phase A — Content foundation (shipped in Pass 12)
 
 - Add taxonomy, types, server helpers, validation script, unit tests.
 - Seed dataset: all six regions represented; target **~50–60 places** (sightseeing ~22, food ~16, accommodation ~10, plus a few practical/hub entries) and **8–12 visitor-basics articles**, all bilingual, with coordinates checked and `lastVerified` set.
 - Suggested seed spread: Jakarta (Monas, Kota Tua, museums, Sudirman/SCBD, Kemang, Blok M, Chinatown, Ancol, TMII, Ragunan, etc.), Bogor (Botanical Gardens, Puncak gateway, Suryakencana food street), Depok (Margonda food, campus area), Tangerang (BSD, Kota Tangerang heritage, Soekarno-Hatta access), Bekasi (Summarecon, heritage streets), Kepulauan Seribu (Pulau Pari/Macán access via Ancol).
 - Acceptance: validation passes; every record bilingual; every place has at least one valid transport reference or an explicit "ride-hailing only" note.
 
-### Phase B — Guide UI
+### Phase B — Guide UI (shipped in Pass 12)
 
 - Add fifth tab in `PrimaryNav`; `/guidebook` browse with search, category/area filters, list + map toggle, guide markers; detail page `/guidebook/[slug]`; visitor basics pages; language toggle with cookie persistence; "Cara ke sini" link stub to `/routes`.
 - i18n string table for guide UI only; existing app copy untouched.
 - Acceptance: filters/search work on seed data; mobile 360/390 no overflow; keyboard operable; E2E covers browse → detail → language switch; screenshots for README/docs.
 
-### Phase C — Route integration
+### Phase C — Route integration (shipped in Pass 12)
 
 - Deep link `/routes?to=<slug>` prefilling destination; nearest-transit helper shown on detail ("Cara ke sini": nearest stations/stops, lines, walking estimate) and link to open planner; empty/unknown slug handling; optional nearby-alert notice.
 - Acceptance: detail → planner produces route options with the guide place as destination; E2E covers desktop and mobile; existing Pass 1/8/9 route flows unchanged.
 
-### Phase D — Community & personalization (needs the database adapter)
+### Phase D — Community & personalization (planned; needs the database adapter)
 
 - Saved places / simple itinerary list (guest `localStorage` first, then server for signed-in users after the DB adapter ships).
 - Contributor workflow: issue template for new/updated places, `lastVerified` staleness report (highlight entries older than 12 months), optional "RuteKita pick" editorial badge.

@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  filterGuidePlaces,
+  getAllBasics,
+  getAllPlaces,
+  getBasicsBySlug,
+  getPlaceBySlug,
+  nearestTransit,
+  nearbyPlaces,
+  guidePlaceToPlaceInput,
+} from "@/lib/guidebook/data";
+import { normalizeGuideLang } from "@/lib/guidebook/lang";
+import { guideStrings } from "@/lib/guidebook/ui";
+import {
+  CATEGORY_ACCENT,
+  CATEGORY_LABELS,
+  GUIDE_CATEGORIES,
+  GUIDE_REGIONS,
+  PRICE_BAND_LABELS,
+  REGION_LABELS,
+} from "@/content/guidebook/taxonomy";
+import { QUICK_SAMPLES } from "@/lib/engine/locations";
+import { searchRoutesWithContext } from "@/lib/engine/search";
+import { locationFromPlaceInput } from "@/lib/server/geocode";
+
+const ROOT = join(__dirname, "..");
+const readJson = (relative: string) =>
+  JSON.parse(readFileSync(join(ROOT, relative), "utf8"));
+
+describe("guidebook dataset", () => {
+  it("passes the validation CLI", () => {
+    const output = execFileSync(process.execPath, ["scripts/validate-guidebook.mjs"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(output).toContain("Guidebook validation passed");
+    expect(output).toContain("50 places");
+  });
+
+  it("covers all six regions and every category with bilingual content", () => {
+    const places = getAllPlaces();
+    expect(places.length).toBeGreaterThanOrEqual(50);
+    for (const region of GUIDE_REGIONS) {
+      expect(places.filter((place) => place.region === region).length).toBeGreaterThan(0);
+    }
+    for (const category of GUIDE_CATEGORIES) {
+      expect(places.filter((place) => place.category === category).length).toBeGreaterThan(0);
+    }
+    for (const place of places) {
+      expect(place.name.id.trim()).not.toBe("");
+      expect(place.name.en.trim()).not.toBe("");
+      expect(place.summary.id.trim()).not.toBe("");
+      expect(place.summary.en.trim()).not.toBe("");
+      expect(place.description.id.trim()).not.toBe("");
+      expect(place.description.en.trim()).not.toBe("");
+      expect(place.tips.id.length).toBeGreaterThan(0);
+      expect(place.tips.en.length).toBeGreaterThan(0);
+      expect(place.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it("has unique slugs and resolvable lookups", () => {
+    const slugs = getAllPlaces().map((place) => place.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(getPlaceBySlug("monas")?.name.en).toBe("National Monument (Monas)");
+    expect(getPlaceBySlug("does-not-exist")).toBeUndefined();
+    expect(getBasicsBySlug("payments-emoney-qris")?.title.en).toBeTruthy();
+  });
+
+  it("ships at least ten bilingual visitor-basics articles", () => {
+    const articles = getAllBasics();
+    expect(articles.length).toBeGreaterThanOrEqual(10);
+    for (const article of articles) {
+      expect(article.title.id).toBeTruthy();
+      expect(article.title.en).toBeTruthy();
+      expect(article.paragraphs.id.length).toBeGreaterThan(0);
+      expect(article.paragraphs.en.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("rejects broken records in the pure validator", async () => {
+    // @ts-expect-error - plain ESM script without type declarations
+    const { validateGuidebookData } = await import("../scripts/validate-guidebook.mjs");
+    const places = readJson("src/content/guidebook/places.json");
+    const basics = readJson("src/content/guidebook/basics.json");
+    expect(validateGuidebookData(places, basics)).toEqual([]);
+
+    const broken = structuredClone(places);
+    broken[0].name.en = "";
+    broken[1].slug = broken[0].slug;
+    broken[2].lat = 12.34;
+    broken[3].tips = { id: [], en: ["only english"] };
+    broken[4].lastVerified = "16-12-2026";
+    broken[5].category = "shopping";
+    const errors: string[] = validateGuidebookData(broken, basics);
+    expect(errors.some((error) => error.includes(".name.en"))).toBe(true);
+    expect(errors.some((error) => error.includes("duplicate slug"))).toBe(true);
+    expect(errors.some((error) => error.includes("outside Jabodetabek bounds"))).toBe(true);
+    expect(errors.some((error) => error.includes(".tips.id"))).toBe(true);
+    expect(errors.some((error) => error.includes("lastVerified must be YYYY-MM-DD"))).toBe(true);
+    expect(errors.some((error) => error.includes("invalid category"))).toBe(true);
+
+    const missingRegion = places.filter((place: { region: string }) => place.region !== "Bekasi");
+    expect(
+      validateGuidebookData(missingRegion, basics).some((error: string) =>
+        error.includes('no place covers region "Bekasi"'),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("guidebook filtering and search", () => {
+  const places = getAllPlaces();
+
+  it("filters by category and region", () => {
+    expect(filterGuidePlaces({ category: "sightseeing" }, places).length).toBe(26);
+    expect(filterGuidePlaces({ category: "food" }, places).length).toBe(13);
+    expect(filterGuidePlaces({ category: "accommodation" }, places).length).toBe(11);
+    const seribu = filterGuidePlaces({ region: "Kepulauan Seribu" }, places);
+    expect(seribu.length).toBeGreaterThan(0);
+    expect(seribu.every((place) => place.region === "Kepulauan Seribu")).toBe(true);
+    const combined = filterGuidePlaces(
+      { category: "sightseeing", region: "Bogor" },
+      places,
+    );
+    expect(combined.length).toBeGreaterThanOrEqual(3);
+    expect(
+      combined.every((place) => place.category === "sightseeing" && place.region === "Bogor"),
+    ).toBe(true);
+  });
+
+  it("searches names, summaries, tags, and areas in either language", () => {
+    expect(filterGuidePlaces({ query: "monas" }, places)[0]?.slug).toBe("monas");
+    expect(filterGuidePlaces({ query: "botanical" }, places).some((p) => p.slug === "kebun-raya-bogor")).toBe(true);
+    expect(filterGuidePlaces({ query: "kebun raya" }, places).some((p) => p.slug === "kebun-raya-bogor")).toBe(true);
+    expect(filterGuidePlaces({ query: "heritage" }, places).length).toBeGreaterThan(0);
+    expect(filterGuidePlaces({ query: "kuliner malam" }, places).length).toBeGreaterThan(0);
+    expect(filterGuidePlaces({ query: "zzzz-nothing" }, places)).toEqual([]);
+  });
+
+  it("treats 'all' and blank queries as no filter", () => {
+    expect(
+      filterGuidePlaces({ category: "all", region: "all", query: "   " }, places).length,
+    ).toBe(places.length);
+  });
+});
+
+describe("guidebook helpers", () => {
+  it("normalizes language preference and labels", () => {
+    expect(normalizeGuideLang("en")).toBe("en");
+    expect(normalizeGuideLang("id")).toBe("id");
+    expect(normalizeGuideLang("fr")).toBe("id");
+    expect(normalizeGuideLang(undefined)).toBe("id");
+    expect(guideStrings("id").tabLabel).toBe("Panduan");
+    expect(guideStrings("en").tabLabel).toBe("Guide");
+  });
+
+  it("has complete taxonomy labels and accents", () => {
+    for (const category of GUIDE_CATEGORIES) {
+      expect(CATEGORY_LABELS[category].id).toBeTruthy();
+      expect(CATEGORY_LABELS[category].en).toBeTruthy();
+      expect(CATEGORY_ACCENT[category].color).toMatch(/^#[0-9A-F]{6}$/i);
+    }
+    for (const region of GUIDE_REGIONS) {
+      expect(REGION_LABELS[region].id).toBeTruthy();
+      expect(REGION_LABELS[region].en).toBeTruthy();
+    }
+    for (const band of ["free", "cheap", "moderate", "premium"] as const) {
+      expect(PRICE_BAND_LABELS[band].id).toBeTruthy();
+      expect(PRICE_BAND_LABELS[band].en).toBeTruthy();
+    }
+  });
+
+  it("estimates nearest transit sorted by distance within range", () => {
+    const monas = getPlaceBySlug("monas")!;
+    const transit = nearestTransit(monas.lat, monas.lng);
+    expect(transit.length).toBeGreaterThan(0);
+    expect(transit.length).toBeLessThanOrEqual(5);
+    for (const item of transit) {
+      expect(item.distanceKm).toBeLessThanOrEqual(4);
+      expect(item.walkMinutes).toBeGreaterThan(0);
+      expect(item.name.length).toBeGreaterThan(0);
+      expect(item.color).toMatch(/^#/);
+    }
+    for (let i = 1; i < transit.length; i += 1) {
+      expect(transit[i].distanceKm).toBeGreaterThanOrEqual(transit[i - 1].distanceKm);
+    }
+    expect(new Set(transit.map((item) => item.name)).size).toBe(transit.length);
+  });
+
+  it("finds nearby places without including the place itself", () => {
+    const monas = getPlaceBySlug("monas")!;
+    const nearby = nearbyPlaces(monas);
+    expect(nearby.length).toBe(4);
+    expect(nearby.some((place) => place.slug === monas.slug)).toBe(false);
+  });
+
+  it("converts a guide place into a route planner destination", () => {
+    const monas = getPlaceBySlug("monas")!;
+    const input = guidePlaceToPlaceInput(monas);
+    expect(input.id).toBe("geo:guide:monas");
+    expect(input.lat).toBe(monas.lat);
+    expect(input.lng).toBe(monas.lng);
+    const location = locationFromPlaceInput(input);
+    expect(location).not.toBeNull();
+    expect(location?.id).toBe("geo:guide:monas");
+    expect(location?.region).toBe("Jakarta");
+
+    const request = { originId: QUICK_SAMPLES[0].originId, destinationPlace: input };
+    const result = searchRoutesWithContext(request, undefined, {
+      destination: location!,
+    });
+    expect(result.options.length).toBeGreaterThan(0);
+    expect(result.destination.name).toBe(input.name);
+    expect(result.destination.id).toBe("geo:guide:monas");
+  });
+
+  it("still routes to the furthest island place inside planner bounds", () => {
+    const pari = getPlaceBySlug("pulau-pari")!;
+    const location = locationFromPlaceInput(guidePlaceToPlaceInput(pari));
+    expect(location).not.toBeNull();
+    const result = searchRoutesWithContext(
+      { originId: QUICK_SAMPLES[0].originId, destinationPlace: guidePlaceToPlaceInput(pari) },
+      undefined,
+      { destination: location! },
+    );
+    expect(result.options.length).toBeGreaterThan(0);
+  });
+});
