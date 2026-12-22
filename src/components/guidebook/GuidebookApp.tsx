@@ -602,9 +602,7 @@ function PlaceMedia({
         />
         {showCredit ? (
           <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-md bg-ink/60 px-1.5 py-0.5 text-[9px] font-medium text-paper/95">
-            {summary.photoCredit
-              ? tCredit(summary.photoCredit)
-              : "Google"}
+            {tCredit(summary.photoCredit, summary.photoLicense)}
           </span>
         ) : null}
       </>
@@ -654,8 +652,11 @@ function PlaceMedia({
   );
 }
 
-function tCredit(name: string): string {
-  return `© ${name} · Google`;
+function tCredit(credit: string | null, license: string | null): string {
+  const parts = [`© ${credit ?? "kontributor Wikimedia Commons"}`];
+  if (license) parts.push(license);
+  parts.push("Wikimedia Commons");
+  return parts.join(" · ");
 }
 
 function RatingPill({ summary, lang }: { summary?: GuideMediaSummary; lang: GuideLang }) {
@@ -763,7 +764,7 @@ function CoverCard({
           ) : null}
           {summary?.photoUrl ? (
             <span className={`text-[9.5px] font-medium ${hasPhoto ? "text-paper/70" : "text-muted"}`}>
-              {summary.photoCredit ? tCredit(summary.photoCredit) : "Google"}
+              {tCredit(summary.photoCredit, summary.photoLicense)}
             </span>
           ) : null}
         </div>

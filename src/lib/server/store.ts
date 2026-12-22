@@ -43,10 +43,21 @@ export interface StoredMonitorReport {
 
 export type StoredScheduledTrip = ScheduledTrip;
 
+export interface StoredGuideRating {
+  id: string;
+  placeSlug: string;
+  userId: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StoreData {
   users: StoredUser[];
   monitorReports: StoredMonitorReport[];
   scheduledTrips: StoredScheduledTrip[];
+  guideRatings: StoredGuideRating[];
 }
 
 /** Thrown when the data file exists but cannot be trusted. Never overwritten automatically. */
@@ -69,7 +80,7 @@ export function getDataDir(): string {
 }
 
 function emptyStore(): StoreData {
-  return { users: [], monitorReports: [], scheduledTrips: [] };
+  return { users: [], monitorReports: [], scheduledTrips: [], guideRatings: [] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -177,6 +188,30 @@ function parseStore(raw: string): StoreData {
     if (typeof trip.notifiedAt !== "string") trip.notifiedAt = null;
   }
   // Unknown top-level keys from older store files (for example removed feature collections) are ignored.
+  const rawGuideRatings = parsed.guideRatings === undefined ? [] : parsed.guideRatings;
+  if (!Array.isArray(rawGuideRatings)) {
+    throw new StoreCorruptError("Store file has an invalid guide rating collection.");
+  }
+  assertRecords(rawGuideRatings, "guide rating", [
+    "id",
+    "placeSlug",
+    "userId",
+    "text",
+    "createdAt",
+    "updatedAt",
+  ]);
+  for (const rating of rawGuideRatings as Array<Record<string, unknown>>) {
+    if (
+      typeof rating.rating !== "number" ||
+      !Number.isInteger(rating.rating) ||
+      rating.rating < 1 ||
+      rating.rating > 5 ||
+      !Number.isFinite(Date.parse(rating.createdAt as string)) ||
+      !Number.isFinite(Date.parse(rating.updatedAt as string))
+    ) {
+      throw new StoreCorruptError("Store file has an invalid guide rating record.");
+    }
+  }
   const users = (parsed.users as Array<Record<string, unknown>>).map((user) => {
     const home = parseStoredPlace(user.home);
     const work = parseStoredPlace(user.work);
@@ -195,6 +230,7 @@ function parseStore(raw: string): StoreData {
     users,
     monitorReports: rawMonitorReports as StoredMonitorReport[],
     scheduledTrips: rawScheduledTrips as StoredScheduledTrip[],
+    guideRatings: rawGuideRatings as StoredGuideRating[],
   };
 }
 

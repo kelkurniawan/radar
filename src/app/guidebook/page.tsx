@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { GuidebookApp } from "@/components/guidebook/GuidebookApp";
 import { getAllBasics, getAllPlaces, nearestTransit } from "@/lib/guidebook/data";
 import { getGuideLangFromCookies } from "@/lib/guidebook/lang";
-import { getGuideMediaSummaries } from "@/lib/server/googlePlaces";
+import { getGuideMediaSummaries } from "@/lib/server/guideRatings";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export default async function GuidebookPage() {
   const lang = await getGuideLangFromCookies();
   const places = getAllPlaces();
   const basics = getAllBasics();
-  const media = await getGuideMediaSummaries(places, lang);
+  const media = await getGuideMediaSummaries();
   const transitKm = Object.fromEntries(
     places
       .map((place) => {

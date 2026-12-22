@@ -137,6 +137,49 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
       .toBe("id");
   });
 
+  test("signed-in visitors rate a place, see their review, and update it", async ({ page }) => {
+    const stamp = Date.now();
+    await page.goto("/guidebook/monas");
+    await expect(page.getByTestId("guide-photo-story")).toBeVisible();
+    await expect(page.getByTestId("guide-photo-credit")).toHaveAttribute(
+      "href",
+      /commons\.wikimedia\.org/,
+    );
+    await expect(page.getByTestId("guide-rating-signin")).toHaveAttribute(
+      "href",
+      "/signin?next=%2Fguidebook%2Fmonas",
+    );
+
+    await page.goto("/signup?next=%2Fguidebook%2Fmuseum-bahari");
+    await page.getByTestId("signup-name").fill("Penilai Museum");
+    await page.getByTestId("signup-email").fill(`guide-${stamp}@example.com`);
+    await page.getByTestId("signup-password").fill("rahasia123");
+    await page.getByTestId("signup-home-area").fill("Jakarta Utara");
+    await page.getByTestId("signup-submit").click();
+    await expect(page).toHaveURL(/\/guidebook\/museum-bahari$/);
+
+    const form = page.getByTestId("guide-rating-form");
+    await expect(form).toBeVisible();
+    await page.getByTestId("guide-star-4").click();
+    await page.getByTestId("guide-review-text").fill("Koleksi maritimnya rapi dan sejuk di siang hari.");
+    await page.getByTestId("guide-rating-submit").click();
+    await expect(page.getByTestId("guide-rating-saved")).toBeVisible();
+    await expect(page.getByTestId("guide-your-rating")).toContainText("4/5");
+    await expect(page.getByTestId("guide-review-item").first()).toContainText(
+      "Koleksi maritimnya rapi dan sejuk di siang hari.",
+    );
+    await expect(page.getByTestId("guide-rating")).toContainText("penilaian");
+
+    await page.getByTestId("guide-star-5").click();
+    await page.getByTestId("guide-review-text").fill("Pagi lebih tenang untuk foto.");
+    await page.getByTestId("guide-rating-submit").click();
+    await expect(page.getByTestId("guide-rating-saved")).toBeVisible();
+    await expect(page.getByTestId("guide-your-rating")).toContainText("5/5");
+    await expect(page.getByTestId("guide-review-item").first()).toContainText(
+      "Pagi lebih tenang untuk foto.",
+    );
+  });
+
   test("keeps the guidebook, map, detail, and basics within a 390px phone viewport", async ({
     browser,
   }) => {

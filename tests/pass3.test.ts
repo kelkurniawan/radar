@@ -379,7 +379,7 @@ describe("file-backed store safety", () => {
       "utf8",
     );
     const data = await readStoreData();
-    expect(data).toEqual({ users: [], monitorReports: [], scheduledTrips: [] });
+    expect(data).toEqual({ users: [], monitorReports: [], scheduledTrips: [], guideRatings: [] });
   });
 
   it("surfaces a corrupt store as a 500 without overwriting the file", async () => {

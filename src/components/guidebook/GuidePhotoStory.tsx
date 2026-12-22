@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { guideStrings } from "@/lib/guidebook/ui";
-import type { GuideLang } from "@/types/guidebook";
+import type { GuideLang, GuidePhoto } from "@/types/guidebook";
 
 export interface GuidePhotoStoryProps {
-  photos: { url: string; credit: string | null }[];
+  photos: GuidePhoto[];
   lang: GuideLang;
   className?: string;
 }
@@ -64,9 +64,16 @@ export function GuidePhotoStory({ photos, lang, className }: GuidePhotoStoryProp
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-ink/85 via-ink/30 to-transparent p-3">
-        <span className="max-w-[72%] truncate text-[10px] font-medium text-paper/90">
-          {active.credit ? t.photoCredit(active.credit) : t.photoCreditFallback} · Google
-        </span>
+        <a
+          href={active.pageUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="guide-photo-credit"
+          className="pointer-events-auto max-w-[78%] truncate text-[10px] font-medium text-paper/90 underline-offset-2 hover:underline"
+        >
+          {active.credit ? t.photoCredit(active.credit) : t.photoCreditFallback}
+          {active.license ? ` · ${active.license}` : ""} · Wikimedia Commons
+        </a>
         <span className="rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[10px] text-paper">
           {t.storyProgress(Math.min(index + 1, photos.length), photos.length)}
         </span>

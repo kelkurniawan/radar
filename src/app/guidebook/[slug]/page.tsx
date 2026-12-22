@@ -22,6 +22,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { GuideLangToggle } from "@/components/guidebook/GuideLangToggle";
 import { GuideMap, type GuideMapPlace } from "@/components/guidebook/GuideMap";
 import { GuidePhotoStory } from "@/components/guidebook/GuidePhotoStory";
+import { GuideRatingPanel } from "@/components/guidebook/GuideRatingPanel";
 import {
   CATEGORY_ACCENT,
   CATEGORY_LABELS,
@@ -35,10 +36,12 @@ import {
   nearestTransit,
   nearbyPlaces,
 } from "@/lib/guidebook/data";
-import { formatRating, formatReviewCount, reviewExcerpt } from "@/lib/guidebook/format";
+import { formatRating, formatReviewCount } from "@/lib/guidebook/format";
 import { getGuideLangFromCookies } from "@/lib/guidebook/lang";
+import { getPlacePhotos } from "@/lib/guidebook/photos";
 import { guideStrings } from "@/lib/guidebook/ui";
-import { getGuidePlaceDetail } from "@/lib/server/googlePlaces";
+import { getGuidePlaceRatingState } from "@/lib/server/guideRatings";
+import { getCurrentUserFromCookies } from "@/lib/server/session";
 import type { GuideLang, GuidePlace } from "@/types/guidebook";
 
 export const dynamic = "force-dynamic";
@@ -128,8 +131,9 @@ export default async function GuidePlacePage({
   const transit = nearestTransit(place.lat, place.lng);
   const nearby = nearbyPlaces(place);
   const stays = staysNear(place);
-  const detail = await getGuidePlaceDetail(place, lang);
-  const photos = detail?.photos ?? [];
+  const photos = getPlacePhotos(place.slug);
+  const viewer = await getCurrentUserFromCookies({ allowSessionFallback: true });
+  const ratingState = await getGuidePlaceRatingState(place.slug, viewer?.id ?? null);
   const arrival = transit[0];
 
   const itinerary = (() => {
@@ -249,33 +253,31 @@ export default async function GuidePlacePage({
                 </span>
               </div>
 
-              {detail?.rating ? (
-                <div
-                  data-testid="guide-rating"
-                  className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-line bg-sand/60 px-3.5 py-3"
+              <div
+                data-testid="guide-rating"
+                className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-line bg-sand/60 px-3.5 py-3"
+              >
+                {ratingState.rating !== null ? (
+                  <>
+                    <span className="text-[26px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+                      {formatRating(ratingState.rating, lang)}
+                    </span>
+                    <StarRow value={ratingState.rating} />
+                    <span className="text-[12px] font-semibold text-muted">
+                      {t.reviewCount(formatReviewCount(ratingState.reviewCount, lang))}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[12px] font-semibold text-muted">{t.noRating}</span>
+                )}
+                <a
+                  href="#guide-reviews"
+                  className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-bold text-moss underline-offset-2 hover:underline"
                 >
-                  <span className="text-[26px] font-extrabold leading-none tracking-[-0.03em] text-ink">
-                    {formatRating(detail.rating, lang)}
-                  </span>
-                  <StarRow value={detail.rating} />
-                  <span className="text-[12px] font-semibold text-muted">
-                    {detail.reviewCount
-                      ? t.reviewCount(formatReviewCount(detail.reviewCount, lang))
-                      : t.ratingLabel}
-                  </span>
-                  {detail.mapsUrl ? (
-                    <a
-                      href={detail.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-bold text-moss underline-offset-2 hover:underline"
-                    >
-                      {t.openGoogleMaps}
-                      <ArrowUpRight className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
-                    </a>
-                  ) : null}
-                </div>
-              ) : null}
+                  {t.rateTitle}
+                  <ArrowRight className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
+                </a>
+              </div>
             </div>
           </header>
 
@@ -333,71 +335,16 @@ export default async function GuidePlacePage({
                 ) : null}
               </section>
 
-              {detail && detail.reviews.length > 0 ? (
-                <section
-                  data-testid="guide-reviews"
-                  aria-labelledby="guide-reviews-heading"
-                  className="rounded-[24px] border border-line bg-card p-4 shadow-panel sm:p-6"
-                >
-                  <div className="flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                      <h2
-                        id="guide-reviews-heading"
-                        className="text-[17px] font-extrabold tracking-[-0.025em] text-ink"
-                      >
-                        {t.reviewsTitle}
-                      </h2>
-                      <p className="mt-1 text-[12px] leading-relaxed text-muted">{t.reviewsBody}</p>
-                    </div>
-                    {detail.mapsUrl ? (
-                      <a
-                        href={detail.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11.5px] font-bold text-moss underline-offset-2 hover:underline"
-                      >
-                        {t.openGoogleMaps}
-                        <ArrowUpRight className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
-                      </a>
-                    ) : null}
-                  </div>
-                  <ul className="mt-3.5 flex flex-col gap-2.5">
-                    {detail.reviews.map((review, index) => (
-                      <li
-                        key={`${review.author}-${index}`}
-                        className="rounded-[18px] border border-line/80 bg-sand/50 px-3.5 py-3"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-mint text-[12px] font-black text-forest"
-                          >
-                            {review.author.slice(0, 1).toUpperCase()}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[12.5px] font-bold text-ink">
-                              {review.author}
-                            </span>
-                            {review.time ? (
-                              <span className="block text-[10.5px] font-semibold text-muted">
-                                {review.time}
-                              </span>
-                            ) : null}
-                          </span>
-                          {review.rating > 0 ? <StarRow value={review.rating} /> : null}
-                        </div>
-                        <p className="mt-2 text-[12.5px] leading-relaxed text-ink/85">
-                          {reviewExcerpt(review.text)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-3 inline-flex items-start gap-1.5 text-[10.5px] leading-snug text-muted/90">
-                    <Info className="mt-0.5 size-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
-                    {t.mediaSource}
-                  </p>
-                </section>
-              ) : null}
+              <GuideRatingPanel
+                slug={place.slug}
+                lang={lang}
+                rating={ratingState.rating}
+                reviewCount={ratingState.reviewCount}
+                reviews={ratingState.reviews}
+                mine={ratingState.mine}
+                signedIn={Boolean(viewer)}
+                signInHref={`/signin?next=${encodeURIComponent(`/guidebook/${place.slug}`)}`}
+              />
 
               {arrival ? (
                 <section

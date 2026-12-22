@@ -62,25 +62,36 @@ export interface GuideBasicsArticle {
   sources?: string[];
 }
 
-/** Google Maps content shown next to our own editorial copy, cached at most 7 days. */
+/** Openly licensed photo resolved from Wikimedia Commons by `scripts/sync-wikimedia-photos.mjs`. */
+export interface GuidePhoto {
+  url: string;
+  credit: string;
+  license: string;
+  licenseUrl?: string;
+  pageUrl: string;
+  title?: string;
+}
+
+/** Card-sized summary: community rating plus the first Commons photo. */
 export interface GuideMediaSummary {
   rating: number | null;
   reviewCount: number | null;
   photoUrl: string | null;
   photoCredit: string | null;
-  mapsUrl: string | null;
+  photoLicense: string | null;
 }
 
-export interface GuideReviewItem {
+export interface GuideRatingSummary {
+  rating: number | null;
+  reviewCount: number;
+}
+
+export interface GuideCommunityReview {
+  id: string;
   author: string;
   rating: number;
-  time: string;
   text: string;
-}
-
-export interface GuidePlaceDetail extends GuideMediaSummary {
-  photos: { url: string; credit: string | null }[];
-  reviews: GuideReviewItem[];
+  createdAt: string;
 }
 
 export interface GuideNearestTransit {

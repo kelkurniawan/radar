@@ -18,9 +18,21 @@ import {
   EDITOR_PICKS,
   TRANSIT_FRIENDLY_KM,
 } from "@/content/guidebook/moods";
-import { formatRating, formatReviewCount, reviewExcerpt } from "@/lib/guidebook/format";
+import {
+  formatRating,
+  formatRelativeTime,
+  formatReviewCount,
+  reviewExcerpt,
+} from "@/lib/guidebook/format";
 import { normalizeGuideLang } from "@/lib/guidebook/lang";
+import { getPlacePhotos } from "@/lib/guidebook/photos";
 import { editorPickPlaces, rankGuidePlaces } from "@/lib/guidebook/picks";
+import {
+  GUIDE_REVIEW_TEXT_MAX,
+  isValidRating,
+  reviewsForPlace,
+  summarizeRatings,
+} from "@/lib/guidebook/ratings";
 import { guideStrings } from "@/lib/guidebook/ui";
 import {
   CATEGORY_ACCENT,
@@ -247,7 +259,7 @@ describe("guidebook magazine layers", () => {
     reviewCount,
     photoUrl: null,
     photoCredit: null,
-    mapsUrl: null,
+    photoLicense: null,
   });
 
   it("filters by mood tags, budget, and nearby transit", () => {
@@ -272,7 +284,7 @@ describe("guidebook magazine layers", () => {
     expect(filterGuidePlaces({ mood: "all" }, places).length).toBe(places.length);
   });
 
-  it("ranks editor picks first, then Google rating", () => {
+  it("ranks editor picks first, then community rating", () => {
     const ranked = rankGuidePlaces(places, {});
     const picks = editorPickPlaces(ranked, 10);
     expect(picks.length).toBe(10);
@@ -305,5 +317,88 @@ describe("guidebook magazine layers", () => {
     expect(excerpt.length).toBeLessThanOrEqual(81);
     expect(excerpt.endsWith("…")).toBe(true);
     expect(reviewExcerpt("Pendek saja", 80)).toBe("Pendek saja");
+  });
+
+  it("formats relative times in both languages", () => {
+    const now = Date.parse("2026-12-22T12:00:00.000Z");
+    expect(formatRelativeTime("2026-12-22T11:59:50.000Z", "id", now)).toBe("baru saja");
+    expect(formatRelativeTime("2026-12-22T11:30:00.000Z", "id", now)).toBe("30 menit lalu");
+    expect(formatRelativeTime("2026-12-22T09:00:00.000Z", "en", now)).toBe("3 h ago");
+    expect(formatRelativeTime("2026-12-19T12:00:00.000Z", "id", now)).toBe("3 hari lalu");
+    expect(formatRelativeTime("2026-10-22T12:00:00.000Z", "en", now)).toBe("2 mo ago");
+    expect(formatRelativeTime("2024-12-22T12:00:00.000Z", "id", now)).toBe("2 tahun lalu");
+    expect(formatRelativeTime("not-a-date", "id", now)).toBe("");
+  });
+});
+
+describe("guidebook Commons photos", () => {
+  it("serves attributed, licensed photos for well-known places", () => {
+    const photos = getPlacePhotos("monas");
+    expect(photos.length).toBeGreaterThan(0);
+    expect(photos.length).toBeLessThanOrEqual(6);
+    for (const photo of photos) {
+      expect(photo.url).toMatch(/^https:\/\//);
+      expect(photo.credit.trim().length).toBeGreaterThan(0);
+      expect(photo.license.trim().length).toBeGreaterThan(0);
+      expect(photo.pageUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+    }
+    expect(getPlacePhotos("slug-tidak-ada")).toEqual([]);
+  });
+
+  it("only references slugs that exist in the guidebook dataset", () => {
+    const photos = readJson("src/content/guidebook/photos.json") as {
+      source: string;
+      places: Record<string, unknown[]>;
+    };
+    expect(photos.source).toBe("Wikimedia Commons");
+    const slugs = new Set(getAllPlaces().map((place) => place.slug));
+    for (const slug of Object.keys(photos.places)) {
+      expect(slugs.has(slug)).toBe(true);
+    }
+  });
+});
+
+describe("guidebook community ratings (pure)", () => {
+  const base = {
+    placeSlug: "monas",
+    userId: "u1",
+    rating: 4,
+    text: "",
+    createdAt: "2026-12-20T10:00:00.000Z",
+    updatedAt: "2026-12-20T10:00:00.000Z",
+  };
+
+  it("validates star values", () => {
+    expect(isValidRating(1)).toBe(true);
+    expect(isValidRating(5)).toBe(true);
+    expect(isValidRating(0)).toBe(false);
+    expect(isValidRating(6)).toBe(false);
+    expect(isValidRating(4.5)).toBe(false);
+    expect(isValidRating("4")).toBe(false);
+    expect(GUIDE_REVIEW_TEXT_MAX).toBe(280);
+  });
+
+  it("averages ratings per place", () => {
+    const summaries = summarizeRatings([
+      { ...base, id: "1", rating: 5 },
+      { ...base, id: "2", userId: "u2", rating: 4 },
+      { ...base, id: "3", placeSlug: "kota-tua", rating: 3 },
+    ]);
+    expect(summaries.monas).toEqual({ rating: 4.5, reviewCount: 2 });
+    expect(summaries["kota-tua"]).toEqual({ rating: 3, reviewCount: 1 });
+    expect(summaries["slug-lain"]).toBeUndefined();
+  });
+
+  it("lists newest written reviews first and skips empty text", () => {
+    const records = [
+      { ...base, id: "old", text: "Mantap", updatedAt: "2026-12-01T10:00:00.000Z" },
+      { ...base, id: "empty", userId: "u2", text: "   ", updatedAt: "2026-12-21T10:00:00.000Z" },
+      { ...base, id: "new", userId: "u3", text: "  Ramai di akhir pekan  ", updatedAt: "2026-12-20T10:00:00.000Z" },
+      { ...base, id: "other", placeSlug: "kota-tua", text: "Lain", updatedAt: "2026-12-22T10:00:00.000Z" },
+    ];
+    const reviews = reviewsForPlace(records, "monas", (userId) => `Nama ${userId}`);
+    expect(reviews.map((review) => review.id)).toEqual(["new", "old"]);
+    expect(reviews[0]).toMatchObject({ author: "Nama u3", text: "Ramai di akhir pekan", rating: 4 });
+    expect(reviewsForPlace(records, "monas", (userId) => userId, 1)).toHaveLength(1);
   });
 });
