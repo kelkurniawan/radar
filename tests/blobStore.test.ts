@@ -17,17 +17,19 @@ const blobMock = vi.hoisted(() => {
     failNextPutWithConflict: false,
     failAlwaysWithConflict: false,
     bumpEtagOnConflict: false,
+    weakEtagOnGet: false,
   };
 });
 
 vi.mock("@vercel/blob", () => {
   const get = vi.fn(async (pathname: string) => {
     if (!blobMock.stored) return null;
+    const etag = blobMock.weakEtagOnGet ? `W/${blobMock.stored.etag}` : blobMock.stored.etag;
     return {
       statusCode: 200,
       stream: new Response(blobMock.stored.text).body,
-      headers: new Headers({ etag: blobMock.stored.etag }),
-      blob: { etag: blobMock.stored.etag, pathname },
+      headers: new Headers({ etag }),
+      blob: { etag, pathname },
     };
   });
   const put = vi.fn(async (pathname: string, body: string, options: Record<string, unknown> = {}) => {
@@ -67,6 +69,7 @@ beforeEach(async () => {
   blobMock.failNextPutWithConflict = false;
   blobMock.failAlwaysWithConflict = false;
   blobMock.bumpEtagOnConflict = false;
+  blobMock.weakEtagOnGet = false;
   delete process.env.RADAR_STORE_BACKEND;
 });
 
@@ -123,6 +126,30 @@ describe("documentStore blob backend", () => {
       addRandomSuffix: false,
       ifMatch: "etag-0",
     });
+    const persisted = JSON.parse(blobMock.stored?.text ?? "{}");
+    expect(persisted.passwordResetTokens).toHaveLength(1);
+  });
+
+  it("strips the weak prefix from a CDN ETag before conditional writes", async () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
+    blobMock.weakEtagOnGet = true;
+    blobMock.stored = {
+      text: JSON.stringify({ users: [], monitorReports: [], scheduledTrips: [] }),
+      etag: '"strong-etag-0"',
+    };
+
+    await withStoreTransaction((data) => {
+      data.passwordResetTokens.push({
+        id: "t2",
+        userId: "u1",
+        tokenHash: "hash",
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        usedAt: null,
+      });
+    });
+
+    expect(blobMock.putCalls[0].options).toMatchObject({ ifMatch: '"strong-etag-0"' });
     const persisted = JSON.parse(blobMock.stored?.text ?? "{}");
     expect(persisted.passwordResetTokens).toHaveLength(1);
   });

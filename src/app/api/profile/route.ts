@@ -94,28 +94,9 @@ export async function PUT(request: Request): Promise<Response> {
       home: hasHome ? home.value : undefined,
       work: hasWork ? work.value : undefined,
       alertRadiusKm: radius,
-    }).catch((error: unknown) => {
-      // Email uniqueness errors are user-facing ApiErrors; let them surface.
-      if (error instanceof Error && error.name === "ApiError") throw error;
-      return null;
     });
-
-    const fallbackBase = toFallbackPublicUser(payload);
-    const user = stored
-      ? toPublicUser(stored)
-      : {
-          id: payload.sub,
-          userCode: payload.userCode ?? fallbackBase?.userCode,
-          name: payload.name,
-          email: hasEmail ? (email.value ?? "") : (payload.email ?? ""),
-          phone: hasPhone ? (phone.value ?? null) : (payload.phone ?? null),
-          birthDate: hasBirthDate ? (birthDate.value ?? null) : (payload.birthDate ?? null),
-          homeArea: payload.homeArea ?? "",
-          home: hasHome ? (home.value ?? null) : (payload.home ?? null),
-          work: hasWork ? (work.value ?? null) : (payload.work ?? null),
-          alertRadiusKm: radius,
-          createdAt: "",
-        };
+    if (!stored) return errorResponse(401, "UNAUTHENTICATED", UNAUTHENTICATED);
+    const user = toPublicUser(stored);
 
     const cookie = await createSessionCookieHeader(user, request);
     return jsonResponse({ user }, 200, { "Set-Cookie": cookie });

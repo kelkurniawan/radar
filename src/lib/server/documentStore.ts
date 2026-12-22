@@ -39,6 +39,15 @@ export function isBlobConflict(error: unknown): boolean {
   return error instanceof BlobPreconditionFailedError;
 }
 
+// Blob GET through the CDN returns a weak validator (W/"...") while conditional writes
+// require the strong ETag from metadata; strip the weak prefix before using it for ifMatch.
+function normalizeEtag(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("W/") ? trimmed.slice(2) : trimmed;
+}
+
 export async function readDocument(location: DocumentLocation): Promise<DocumentSnapshot> {
   if (isBlobBackend()) {
     const result = await get(location.blobPathname, {
@@ -48,7 +57,7 @@ export async function readDocument(location: DocumentLocation): Promise<Document
     });
     if (!result) return { text: null, etag: null };
     const text = await new Response(result.stream).text();
-    const etag = result.blob.etag || result.headers.get("etag") || null;
+    const etag = normalizeEtag(result.headers.get("etag")) ?? normalizeEtag(result.blob.etag);
     return { text, etag };
   }
 

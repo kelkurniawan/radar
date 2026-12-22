@@ -1,7 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, LoaderCircle, LogIn } from "lucide-react";
-import Link from "next/link";
+import { CircleAlert, LoaderCircle, LogIn } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { safeNextPath } from "@/components/auth/safeNext";
@@ -10,15 +9,13 @@ import {
   fieldClass,
   labelClass,
   primaryButtonClass,
-  successBannerClass,
 } from "@/components/auth/formStyles";
 
 interface SignInFormProps {
   nextParam: string;
-  resetNotice?: boolean;
 }
 
-export function SignInForm({ nextParam, resetNotice = false }: SignInFormProps) {
+export function SignInForm({ nextParam }: SignInFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,14 +62,6 @@ export function SignInForm({ nextParam, resetNotice = false }: SignInFormProps) 
 
   return (
     <>
-      {resetNotice ? (
-        <div data-testid="signin-reset-notice" role="status" className={`${successBannerClass} mt-6`}>
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-moss" strokeWidth={2.25} aria-hidden="true" />
-          <span className="min-w-0 break-words">
-            Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.
-          </span>
-        </div>
-      ) : null}
       <form noValidate onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="signin-email" className={labelClass}>
@@ -94,18 +83,9 @@ export function SignInForm({ nextParam, resetNotice = false }: SignInFormProps) 
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="signin-password" className={labelClass}>
-              Kata sandi
-            </label>
-            <Link
-              href="/lupa-sandi"
-              data-testid="signin-forgot-link"
-              className="shrink-0 text-[12px] font-bold text-forest underline decoration-moss/40 underline-offset-2 transition-colors hover:text-moss"
-            >
-              Lupa kata sandi?
-            </Link>
-          </div>
+          <label htmlFor="signin-password" className={labelClass}>
+            Kata sandi
+          </label>
           <input
             id="signin-password"
             name="password"
