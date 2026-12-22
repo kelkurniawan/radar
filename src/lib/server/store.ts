@@ -1,18 +1,42 @@
-import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
 import path from "node:path";
+import {
+  MAX_TRANSACTION_ATTEMPTS,
+  isBlobConflict,
+  readDocument,
+  retryDelayMs,
+  wait,
+  writeDocument,
+  type DocumentLocation,
+} from "@/lib/server/documentStore";
+import { normalizeBirthDate, normalizePhone, normalizeUserCode } from "@/lib/server/identity";
 import type { ScheduledTrip } from "@/types/scheduled";
 
 export interface StoredUser {
   id: string;
+  /** Unique human-readable account code (RDR-XXXXXX). */
+  userCode: string;
   name: string;
   email: string;
   passwordHash: string;
+  /** Normalised Indonesian mobile number (+628…), when shared. */
+  phone?: string;
+  /** Birth date as YYYY-MM-DD, when shared. */
+  birthDate?: string;
   homeArea: string;
   home?: StoredProfilePlace | null;
   work?: StoredProfilePlace | null;
   alertRadiusKm?: number;
   createdAt: string;
+}
+
+export interface StoredPasswordResetToken {
+  id: string;
+  userId: string;
+  /** SHA-256 of the e-mailed token; the raw token is never stored. */
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt: string | null;
 }
 
 export interface StoredProfilePlace {
@@ -58,6 +82,7 @@ export interface StoreData {
   monitorReports: StoredMonitorReport[];
   scheduledTrips: StoredScheduledTrip[];
   guideRatings: StoredGuideRating[];
+  passwordResetTokens: StoredPasswordResetToken[];
 }
 
 /** Thrown when the data file exists but cannot be trusted. Never overwritten automatically. */
@@ -80,7 +105,13 @@ export function getDataDir(): string {
 }
 
 function emptyStore(): StoreData {
-  return { users: [], monitorReports: [], scheduledTrips: [], guideRatings: [] };
+  return {
+    users: [],
+    monitorReports: [],
+    scheduledTrips: [],
+    guideRatings: [],
+    passwordResetTokens: [],
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -213,11 +244,17 @@ function parseStore(raw: string): StoreData {
     }
   }
   const users = (parsed.users as Array<Record<string, unknown>>).map((user) => {
+    const id = user.id as string;
     const home = parseStoredPlace(user.home);
     const work = parseStoredPlace(user.work);
     const radius = user.alertRadiusKm;
+    const phone = normalizePhone(user.phone);
+    const birthDate = normalizeBirthDate(user.birthDate);
     return {
       ...(user as unknown as StoredUser),
+      userCode: normalizeUserCode(user.userCode, id),
+      phone: phone ?? undefined,
+      birthDate: birthDate ?? undefined,
       home,
       work,
       alertRadiusKm:
@@ -226,11 +263,42 @@ function parseStore(raw: string): StoreData {
           : 5,
     } satisfies StoredUser;
   });
+
+  const rawResetTokens = parsed.passwordResetTokens === undefined ? [] : parsed.passwordResetTokens;
+  if (!Array.isArray(rawResetTokens)) {
+    throw new StoreCorruptError("Store file has an invalid password reset collection.");
+  }
+  const passwordResetTokens: StoredPasswordResetToken[] = [];
+  for (const item of rawResetTokens) {
+    if (!isRecord(item)) continue;
+    const { id, userId, tokenHash, createdAt, expiresAt, usedAt } = item;
+    if (
+      typeof id !== "string" ||
+      typeof userId !== "string" ||
+      typeof tokenHash !== "string" ||
+      typeof createdAt !== "string" ||
+      typeof expiresAt !== "string" ||
+      !Number.isFinite(Date.parse(createdAt)) ||
+      !Number.isFinite(Date.parse(expiresAt))
+    ) {
+      continue;
+    }
+    passwordResetTokens.push({
+      id,
+      userId,
+      tokenHash,
+      createdAt,
+      expiresAt,
+      usedAt: typeof usedAt === "string" ? usedAt : null,
+    });
+  }
+
   return {
     users,
     monitorReports: rawMonitorReports as StoredMonitorReport[],
     scheduledTrips: rawScheduledTrips as StoredScheduledTrip[],
     guideRatings: rawGuideRatings as StoredGuideRating[],
+    passwordResetTokens,
   };
 }
 
@@ -244,31 +312,26 @@ function parseStoredPlace(raw: unknown): StoredProfilePlace | null {
   return { label: label.trim(), lat, lng };
 }
 
-/** Reads the store from disk. A missing file is an empty store; a corrupt file throws. */
-export async function readStoreData(): Promise<StoreData> {
-  const file = getDataFilePath();
-  let raw: string;
-  try {
-    raw = await fs.readFile(/* turbopackIgnore: true */ file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyStore();
-    throw error;
-  }
-  return parseStore(raw);
+function storeLocation(): DocumentLocation {
+  return {
+    filePath: getDataFilePath(),
+    blobPathname: process.env.RADAR_STORE_BLOB_PATH?.trim() || "radar/store.json",
+  };
 }
 
-async function writeStoreData(data: StoreData): Promise<void> {
-  const file = getDataFilePath();
-  const dir = path.dirname(file);
-  await fs.mkdir(dir, { recursive: true });
-  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`);
-  try {
-    await fs.writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(tmp, file);
-  } catch (error) {
-    await fs.unlink(tmp).catch(() => undefined);
-    throw error;
-  }
+async function readStoreSnapshot(): Promise<{ data: StoreData; etag: string | null }> {
+  const snapshot = await readDocument(storeLocation());
+  if (snapshot.text === null) return { data: emptyStore(), etag: snapshot.etag };
+  return { data: parseStore(snapshot.text), etag: snapshot.etag };
+}
+
+/** Reads the store (file or Blob). A missing document is an empty store; corrupt content throws. */
+export async function readStoreData(): Promise<StoreData> {
+  return (await readStoreSnapshot()).data;
+}
+
+async function writeStoreData(data: StoreData, etag: string | null): Promise<void> {
+  await writeDocument(storeLocation(), `${JSON.stringify(data, null, 2)}\n`, etag);
 }
 
 interface StoreQueueState {
@@ -288,8 +351,9 @@ function getQueue(): StoreQueueState {
 }
 
 /**
- * Runs `mutate` exclusively: reads the latest file, applies the change and atomically writes it back.
- * If `mutate` throws, nothing is written (failed validations never leave partial state behind).
+ * Runs `mutate` exclusively: reads the latest document, applies the change and writes it back.
+ * On Vercel Blob the write is conditional on the ETag, so a concurrent instance causes a
+ * conflict retry instead of silently losing data. A throwing `mutate` writes nothing.
  */
 export async function withStoreTransaction<T>(
   mutate: (data: StoreData) => T | Promise<T>,
@@ -302,10 +366,18 @@ export async function withStoreTransaction<T>(
   });
   await previous;
   try {
-    const data = await readStoreData();
-    const result = await mutate(data);
-    await writeStoreData(data);
-    return result;
+    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+      const { data, etag } = await readStoreSnapshot();
+      const result = await mutate(data);
+      try {
+        await writeStoreData(data, etag);
+        return result;
+      } catch (error) {
+        if (!isBlobConflict(error) || attempt === MAX_TRANSACTION_ATTEMPTS - 1) throw error;
+        await wait(retryDelayMs(attempt));
+      }
+    }
+    throw new Error("Store transaction attempts exhausted.");
   } finally {
     release();
   }

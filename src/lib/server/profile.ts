@@ -1,3 +1,5 @@
+import { validateEmail } from "@/lib/server/auth";
+import { normalizeBirthDate, normalizePhone } from "@/lib/server/identity";
 import type { PublicUser } from "@/types/auth";
 
 export const ALERT_RADIUS_OPTIONS = [3, 5, 10] as const;
@@ -28,4 +30,32 @@ export function parseAlertRadius(raw: unknown): number | null {
   return (ALERT_RADIUS_OPTIONS as readonly number[]).includes(rounded)
     ? rounded
     : DEFAULT_ALERT_RADIUS_KM;
+}
+
+export type ParsedOptional<T> = { ok: true; value: T | null } | { ok: false };
+
+/** Phone input: empty/null clears, otherwise must be a valid Indonesian mobile number. */
+export function parsePhoneInput(raw: unknown): ParsedOptional<string> {
+  if (raw === null || raw === undefined) return { ok: true, value: null };
+  if (typeof raw !== "string") return { ok: false };
+  if (raw.trim().length === 0) return { ok: true, value: null };
+  const phone = normalizePhone(raw);
+  if (!phone) return { ok: false };
+  return { ok: true, value: phone };
+}
+
+/** Birth date input: empty/null clears, otherwise YYYY-MM-DD not in the future. */
+export function parseBirthDateInput(raw: unknown, now: Date = new Date()): ParsedOptional<string> {
+  if (raw === null || raw === undefined) return { ok: true, value: null };
+  if (typeof raw !== "string") return { ok: false };
+  if (raw.trim().length === 0) return { ok: true, value: null };
+  const date = normalizeBirthDate(raw, now);
+  if (!date) return { ok: false };
+  return { ok: true, value: date };
+}
+
+/** Email input for profile updates: must be a valid address; normalised to lowercase. */
+export function parseEmailInput(raw: unknown): { ok: true; value: string } | { ok: false } {
+  const parsed = validateEmail(raw);
+  return parsed.ok ? { ok: true, value: parsed.value } : { ok: false };
 }

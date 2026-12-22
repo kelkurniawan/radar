@@ -72,3 +72,33 @@ export function normalizeAlertRadius(value: unknown): AlertRadius {
     ? (value as AlertRadius)
     : DEFAULT_ALERT_RADIUS;
 }
+
+/** Light client-side email check; the server still owns the authoritative validation. */
+export function validateEmailLoose(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
+
+/**
+ * Formats a stored `+62…` phone number as the local `0812-3456-7890` input style.
+ * Client-safe mirror of the server formatter; other shapes are returned trimmed.
+ */
+export function formatPhoneInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return "";
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits.startsWith("62") || digits.length < 9) return trimmed;
+  const local = `0${digits.slice(2)}`;
+  return local.replace(/^(\d{4})(\d{4})(\d+)$/, "$1-$2-$3");
+}
+
+/**
+ * Latest acceptable `YYYY-MM-DD` birth date for the date input's `max` attribute.
+ * Uses the UTC calendar day so it matches the server's future-date check.
+ */
+export function birthDateMax(now: Date = new Date()): string {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(now.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}

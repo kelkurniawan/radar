@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/", label: "Peta live" },
   { href: "/routes", label: "Cari rute" },
   { href: "/guidebook", label: "Panduan" },
+  { href: "/darurat", label: "Kontak darurat" },
   { href: "/mulai", label: "Tentang RADAR" },
 ] as const;
 

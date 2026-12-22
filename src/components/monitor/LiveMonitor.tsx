@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  Siren,
 } from "lucide-react";
 import { AuthNav } from "@/components/AuthNav";
 import { Brand } from "@/components/Brand";
@@ -1008,6 +1009,14 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
           data-testid="monitor-status-pills"
           className="rk-hscroll pointer-events-auto order-4 flex w-full min-w-0 items-center gap-1.5 overflow-x-auto lg:order-3 lg:w-auto lg:flex-1"
         >
+          <Link
+            href="/darurat"
+            data-testid="monitor-emergency-link"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-coral px-3 text-[11.5px] font-extrabold text-ink shadow-[0_6px_14px_-8px_rgba(11,15,13,0.6)] transition-colors duration-150 hover:bg-[#f07a4c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none"
+          >
+            <Siren className="size-3.5 shrink-0" strokeWidth={2.6} aria-hidden="true" />
+            Darurat
+          </Link>
           <span
             data-testid="monitor-status-reports"
             className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-[10.5px] font-bold text-ink"

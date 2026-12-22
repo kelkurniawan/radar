@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  IdCard,
   LoaderCircle,
   MapPin,
   Send,
@@ -15,22 +16,32 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
+import { fieldClass, hintClass, labelClass } from "@/components/auth/formStyles";
 import { LocationCombobox } from "@/components/LocationCombobox";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { usePwaInstall } from "@/components/pwa/PwaProvider";
 import {
   ALERT_RADIUS_OPTIONS,
   base64UrlToUint8Array,
+  birthDateMax,
+  formatPhoneInput,
   normalizeAlertRadius,
   placeFromCommuterLocation,
   profilePlaceOrNull,
+  validateEmailLoose,
   type AlertRadius,
 } from "@/components/onboarding/personalization";
 import { COMMUTER_LOCATIONS } from "@/lib/engine/locations";
 import type { CommuterLocation } from "@/types/commute";
 import type { ProfilePlace, PublicUser } from "@/types/auth";
 
-type Step = 1 | 2 | 3;
+type Step = 1 | 2 | 3 | 4;
+const TOTAL_STEPS = 4;
+
+interface ProfileError {
+  message: string;
+  field: string | null;
+}
 
 type PushState =
   | "idle"
@@ -107,8 +118,14 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
 
   const initialHome = selectedFromProfile(initialUser.home);
   const initialWork = selectedFromProfile(initialUser.work);
+  const userCode = initialUser.userCode ?? "-";
 
   const [step, setStep] = useState<Step>(1);
+  const [email, setEmail] = useState(initialUser.email ?? "");
+  const [phone, setPhone] = useState(() => formatPhoneInput(initialUser.phone));
+  const [birthDate, setBirthDate] = useState(initialUser.birthDate ?? "");
+  const [maxBirthDate] = useState(() => birthDateMax());
+  const [profileError, setProfileError] = useState<ProfileError | null>(null);
   const [home, setHome] = useState<SelectedPlace | null>(initialHome);
   const [work, setWork] = useState<SelectedPlace | null>(initialWork);
   const [homeQuery, setHomeQuery] = useState(initialHome?.label ?? "");
@@ -224,7 +241,57 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
     }
   }, [radius]);
 
-  const persistProfile = useCallback(async (includePlaces = true): Promise<boolean> => {
+  // Saves only the profile fields; omitted keys (places, radius) stay untouched on the server.
+  const persistProfile = useCallback(async (): Promise<boolean> => {
+    if (savingRef.current) return false;
+    const trimmedEmail = email.trim();
+    if (!validateEmailLoose(trimmedEmail)) {
+      setProfileError({ message: "Masukkan alamat email yang valid.", field: "email" });
+      return false;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setProfileError(null);
+    try {
+      const trimmedPhone = phone.trim();
+      const trimmedBirthDate = birthDate.trim();
+      const response = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          phone: trimmedPhone.length > 0 ? trimmedPhone : null,
+          birthDate: trimmedBirthDate.length > 0 ? trimmedBirthDate : null,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { error?: { message?: string; field?: string } }
+        | null;
+      if (!response.ok) {
+        setProfileError({
+          message: body?.error?.message ?? "Gagal menyimpan profil. Coba lagi.",
+          field: body?.error?.field ?? null,
+        });
+        return false;
+      }
+      setSavedNotice("Tersimpan");
+      return true;
+    } catch {
+      setProfileError({ message: "Tidak dapat terhubung ke server. Coba lagi.", field: null });
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }, [email, phone, birthDate]);
+
+  const handleProfileContinue = async () => {
+    if (saving) return;
+    const ok = await persistProfile();
+    if (ok) setStep(2);
+  };
+
+  const persistLocations = useCallback(async (includePlaces = true): Promise<boolean> => {
     if (savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
@@ -270,19 +337,19 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
       setShowEmptyNote(true);
       return;
     }
-    const ok = await persistProfile(true);
+    const ok = await persistLocations(true);
     if (ok) {
       setShowEmptyNote(false);
-      setStep(2);
+      setStep(3);
     }
   };
 
   const handleSkipLocations = async () => {
     if (saving) return;
-    const ok = await persistProfile(false);
+    const ok = await persistLocations(false);
     if (ok) {
       setShowEmptyNote(false);
-      setStep(2);
+      setStep(3);
     }
   };
 
@@ -397,17 +464,21 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
 
   const heading =
     step === 1
-      ? "Lokasi pentingmu"
+      ? "Profil kamu"
       : step === 2
-        ? `Peringatan ${radius} km`
-        : "Pasang di layar utama";
+        ? "Lokasi pentingmu"
+        : step === 3
+          ? `Peringatan ${radius} km`
+          : "Pasang di layar utama";
 
   const intro =
     step === 1
-      ? "RADAR hanya mengirim peringatan di sekitar tempat yang kamu pilih. Simpan Rumah dan Kantor atau kampus, lalu tentukan radius. Koordinat tetap di RADAR, tanpa pelacakan GPS langsung."
+      ? "Lengkapi data akunmu supaya peringatan darurat dan bantuan akun lebih mudah. ID unik akunmu bisa kamu sebutkan saat menghubungi bantuan."
       : step === 2
-        ? "Notifikasi datang saat ada macet, kecelakaan, banjir, atau penutupan jalan di dekat Rumah atau Kantor. Koordinat tetap di RADAR, tanpa pelacakan GPS langsung."
-        : "Pasang RADAR di layar utama supaya bisa dibuka langsung dan notifikasi tetap masuk.";
+        ? "RADAR hanya mengirim peringatan di sekitar tempat yang kamu pilih. Simpan Rumah dan Kantor atau kampus, lalu tentukan radius. Koordinat tetap di RADAR, tanpa pelacakan GPS langsung."
+        : step === 3
+          ? "Notifikasi datang saat ada macet, kecelakaan, banjir, atau penutupan jalan di dekat Rumah atau Kantor. Koordinat tetap di RADAR, tanpa pelacakan GPS langsung."
+          : "Pasang RADAR di layar utama supaya bisa dibuka langsung dan notifikasi tetap masuk.";
 
   const pushPillClass =
     pushState === "subscribed"
@@ -422,13 +493,15 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
       className="rk-rise w-full min-w-0 rounded-[22px] border border-line bg-card p-4 shadow-panel sm:rounded-[24px] sm:p-6"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="rk-eyebrow text-[10px] text-moss">Langkah {step} dari 3</span>
+        <span className="rk-eyebrow text-[10px] text-moss">
+          Langkah {step} dari {TOTAL_STEPS}
+        </span>
         <div
           data-testid="onboarding-progress"
           className="flex items-center gap-1.5"
           aria-hidden="true"
         >
-          {[1, 2, 3].map((item) => (
+          {Array.from({ length: TOTAL_STEPS }, (_, index) => index + 1).map((item) => (
             <span
               key={item}
               className={`h-1.5 rounded-full transition-all duration-200 ${
@@ -475,6 +548,124 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
 
       <div className="mt-5 flex min-w-0 flex-col gap-4">
         {step === 1 ? (
+          <>
+            <div
+              data-testid="onboarding-user-code"
+              className="flex items-start gap-2.5 rounded-[14px] border border-moss/30 bg-mint/60 px-3 py-2.5"
+            >
+              <span
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-mint text-forest"
+                aria-hidden="true"
+              >
+                <IdCard className="size-4" strokeWidth={2.2} />
+              </span>
+              <div className="min-w-0">
+                <p className="break-words text-[13px] font-extrabold leading-snug text-forest">
+                  ID Pengguna: <span className="font-mono">{userCode}</span>
+                </p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                  ID unik akunmu untuk bantuan dan onboarding.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="onboarding-profile-email" className={labelClass}>
+                Email
+              </label>
+              <input
+                id="onboarding-profile-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                data-testid="onboarding-profile-email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setProfileError(null);
+                }}
+                placeholder="nama@contoh.com"
+                className={fieldClass}
+                aria-invalid={profileError?.field === "email" ? true : undefined}
+                disabled={saving}
+              />
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="onboarding-profile-phone" className={labelClass}>
+                Nomor telepon / WhatsApp
+              </label>
+              <input
+                id="onboarding-profile-phone"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                data-testid="onboarding-profile-phone"
+                value={phone}
+                onChange={(event) => {
+                  setPhone(event.target.value);
+                  setProfileError(null);
+                }}
+                placeholder="0812-3456-7890"
+                className={fieldClass}
+                aria-describedby="onboarding-profile-phone-hint"
+                aria-invalid={profileError?.field === "phone" ? true : undefined}
+                disabled={saving}
+              />
+              <p id="onboarding-profile-phone-hint" className={hintClass}>
+                Dipakai untuk peringatan darurat dan bantuan akun
+              </p>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="onboarding-profile-birthdate" className={labelClass}>
+                Tanggal lahir
+              </label>
+              <input
+                id="onboarding-profile-birthdate"
+                name="birthDate"
+                type="date"
+                autoComplete="bday"
+                max={maxBirthDate}
+                data-testid="onboarding-profile-birthdate"
+                value={birthDate}
+                onChange={(event) => {
+                  setBirthDate(event.target.value);
+                  setProfileError(null);
+                }}
+                className={fieldClass}
+                aria-describedby="onboarding-profile-birthdate-hint"
+                aria-invalid={profileError?.field === "birthDate" ? true : undefined}
+                disabled={saving}
+              />
+              <p id="onboarding-profile-birthdate-hint" className={hintClass}>
+                Untuk menyesuaikan layanan. Boleh dikosongkan.
+              </p>
+            </div>
+
+            {profileError ? (
+              <div
+                data-testid="onboarding-profile-error"
+                role="alert"
+                className="flex items-start gap-2 rounded-[14px] border border-coral/40 bg-[#fff4ee] px-3 py-2.5"
+              >
+                <CircleAlert
+                  className="mt-0.5 size-4 shrink-0 text-[#b4421c]"
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 break-words text-[12.5px] leading-relaxed text-[#8f3517]">
+                  {profileError.message}
+                </span>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {step === 2 ? (
           <>
             <div className="flex min-w-0 flex-col gap-2.5">
               <LocationCombobox
@@ -621,7 +812,7 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
           </>
         ) : null}
 
-        {step === 2 ? (
+        {step === 3 ? (
           <>
             <div className="flex items-center justify-between gap-2 rounded-[14px] border border-line bg-sand px-3 py-2">
               <span className="rk-eyebrow text-[10px] text-muted">Status notifikasi</span>
@@ -679,7 +870,7 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
           </>
         ) : null}
 
-        {step === 3 ? (
+        {step === 4 ? (
           <>
             <ul className="flex flex-col gap-2.5">
               <li className="flex items-start gap-2.5 rounded-[14px] border border-line bg-sand p-3">
@@ -758,7 +949,7 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
           <button
             type="button"
             data-testid="onboarding-back"
-            onClick={() => setStep((current) => (current === 3 ? 2 : 1))}
+            onClick={() => setStep((current) => (current > 1 ? ((current - 1) as Step) : current))}
             className="inline-flex h-11 shrink-0 items-center justify-center gap-1 self-start rounded-xl px-2 text-[13px] font-bold text-ink/75 transition-colors duration-150 hover:bg-mint/70 hover:text-ink"
           >
             <ChevronLeft className="size-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
@@ -768,6 +959,21 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
 
         <div className="flex min-w-0 flex-1 flex-col-reverse gap-2 min-[420px]:flex-row min-[420px]:justify-end">
           {step === 1 ? (
+            <button
+              type="button"
+              data-testid="onboarding-profile-continue"
+              onClick={() => void handleProfileContinue()}
+              disabled={saving}
+              className={`${primaryButtonClass} min-[420px]:w-auto min-[420px]:min-w-[150px]`}
+            >
+              {saving ? (
+                <LoaderCircle className="size-4 animate-spin" strokeWidth={2.4} aria-hidden="true" />
+              ) : null}
+              Lanjut
+            </button>
+          ) : null}
+
+          {step === 2 ? (
             <button
               type="button"
               data-testid="onboarding-continue"
@@ -782,12 +988,12 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
             </button>
           ) : null}
 
-          {step === 2 ? (
+          {step === 3 ? (
             <>
               <button
                 type="button"
                 data-testid="onboarding-push-later"
-                onClick={() => setStep(3)}
+                onClick={() => setStep(4)}
                 className={`${secondaryButtonClass} min-[420px]:w-auto`}
               >
                 Nanti saja
@@ -795,7 +1001,7 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
               <button
                 type="button"
                 data-testid={pushState === "subscribed" ? "onboarding-push-continue" : "onboarding-enable-push"}
-                onClick={() => (pushState === "subscribed" ? setStep(3) : void enablePush())}
+                onClick={() => (pushState === "subscribed" ? setStep(4) : void enablePush())}
                 disabled={pushState === "requesting"}
                 className={`${primaryButtonClass} min-[420px]:w-auto min-[420px]:min-w-[170px]`}
               >
@@ -815,7 +1021,7 @@ export function OnboardingWizard({ initialUser }: { initialUser: PublicUser }) {
             </>
           ) : null}
 
-          {step === 3 ? (
+          {step === 4 ? (
             <>
               <button
                 type="button"

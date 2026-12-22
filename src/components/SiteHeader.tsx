@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Siren } from "lucide-react";
 import { Brand } from "@/components/Brand";
 import { AuthNav } from "@/components/AuthNav";
 import { getCurrentUserFromCookies } from "@/lib/server/session";
@@ -25,6 +27,14 @@ export async function SiteHeader({
             <span className="size-1.5 rounded-full bg-moss" aria-hidden="true" />
             Estimates in IDR
           </span>
+          <Link
+            href="/darurat"
+            data-testid="nav-emergency"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-coral/45 bg-[#fff4ee] px-2 text-[12px] font-bold text-[#8a2c0d] transition-colors duration-150 hover:border-coral/70 hover:bg-[#ffe9dc] sm:px-3 sm:text-[12.5px]"
+          >
+            <Siren className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+            <span>Darurat</span>
+          </Link>
           <AuthNav user={user} />
         </div>
       </div>

@@ -177,14 +177,20 @@ describe("auth API", () => {
     const body = (await response.json()) as { user: Record<string, unknown> };
     expect(Object.keys(body.user).sort()).toEqual([
       "alertRadiusKm",
+      "birthDate",
       "createdAt",
       "email",
       "home",
       "homeArea",
       "id",
       "name",
+      "phone",
+      "userCode",
       "work",
     ]);
+    expect(body.user.userCode).toMatch(/^RDR-[A-HJ-NP-Z2-9]{6}$/);
+    expect(body.user.phone).toBeNull();
+    expect(body.user.birthDate).toBeNull();
     expect(body.user.name).toBe("Rani Pratama");
     expect(body.user.email).toBe("rani.pratama@example.com");
     expect(body.user.homeArea).toBe("Bekasi Barat");
@@ -379,7 +385,13 @@ describe("file-backed store safety", () => {
       "utf8",
     );
     const data = await readStoreData();
-    expect(data).toEqual({ users: [], monitorReports: [], scheduledTrips: [], guideRatings: [] });
+    expect(data).toEqual({
+      users: [],
+      monitorReports: [],
+      scheduledTrips: [],
+      guideRatings: [],
+      passwordResetTokens: [],
+    });
   });
 
   it("surfaces a corrupt store as a 500 without overwriting the file", async () => {
@@ -448,7 +460,8 @@ describe("file-backed store safety", () => {
       name: "Rani Pratama",
       homeArea: "Bekasi Barat",
     });
-    expect(toFallbackPublicUser(payload!)).toEqual({
+    const fallback = toFallbackPublicUser(payload!);
+    expect(fallback).toMatchObject({
       id: "user-123",
       name: "Rani Pratama",
       email: "",
@@ -457,7 +470,10 @@ describe("file-backed store safety", () => {
       home: null,
       work: null,
       alertRadiusKm: 5,
+      phone: null,
+      birthDate: null,
     });
+    expect(fallback?.userCode).toMatch(/^RDR-[A-HJ-NP-Z2-9]{6}$/);
 
     const legacy = await createSessionToken("user-456");
     const legacyPayload = await verifySessionToken(legacy);

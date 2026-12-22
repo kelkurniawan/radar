@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   ALERT_RADIUS_OPTIONS,
   base64UrlToUint8Array,
+  birthDateMax,
+  formatPhoneInput,
   normalizeAlertRadius,
   placeFromCommuterLocation,
   profilePlaceOrNull,
+  validateEmailLoose,
 } from "@/components/onboarding/personalization";
 
 // 65 bytes (0..64), base64url encoded, the size of a real VAPID P-256 public key.
@@ -84,5 +87,49 @@ describe("normalizeAlertRadius", () => {
     expect(normalizeAlertRadius(undefined)).toBe(5);
     expect(normalizeAlertRadius(7)).toBe(5);
     expect(normalizeAlertRadius("10")).toBe(5);
+  });
+});
+
+describe("formatPhoneInput", () => {
+  it("formats stored +62 numbers as local 0812-3456-7890 input text", () => {
+    expect(formatPhoneInput("+6281234567890")).toBe("0812-3456-7890");
+    expect(formatPhoneInput("+62 812-3456-7890")).toBe("0812-3456-7890");
+    expect(formatPhoneInput("+628123456789")).toBe("0812-3456-789");
+  });
+
+  it("returns empty text for missing values", () => {
+    expect(formatPhoneInput(null)).toBe("");
+    expect(formatPhoneInput(undefined)).toBe("");
+    expect(formatPhoneInput("   ")).toBe("");
+  });
+
+  it("keeps already-local or unrecognised values trimmed", () => {
+    expect(formatPhoneInput(" 0812-3456-7890 ")).toBe("0812-3456-7890");
+    expect(formatPhoneInput("12345")).toBe("12345");
+  });
+});
+
+describe("validateEmailLoose", () => {
+  it("accepts plausible addresses, ignoring surrounding whitespace", () => {
+    expect(validateEmailLoose("rani@contoh.com")).toBe(true);
+    expect(validateEmailLoose("  rani.pratama+radar@mail.co.id ")).toBe(true);
+  });
+
+  it("rejects empty, incomplete, or spaced addresses", () => {
+    expect(validateEmailLoose("")).toBe(false);
+    expect(validateEmailLoose("   ")).toBe(false);
+    expect(validateEmailLoose("rani@contoh")).toBe(false);
+    expect(validateEmailLoose("rani@@contoh.com")).toBe(false);
+    expect(validateEmailLoose("rani pratama@contoh.com")).toBe(false);
+  });
+});
+
+describe("birthDateMax", () => {
+  it("returns today's UTC calendar day as YYYY-MM-DD", () => {
+    expect(birthDateMax(new Date("2026-12-22T23:30:00Z"))).toBe("2026-12-22");
+  });
+
+  it("pads single-digit months and days", () => {
+    expect(birthDateMax(new Date("2026-01-05T00:00:00Z"))).toBe("2026-01-05");
   });
 });

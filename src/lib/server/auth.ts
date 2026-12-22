@@ -9,6 +9,12 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { apiError } from "@/lib/server/http";
 import {
+  generateUserCode,
+  normalizeBirthDate,
+  normalizePhone,
+  normalizeUserCode,
+} from "@/lib/server/identity";
+import {
   getDataDir,
   readStoreData,
   withStoreTransaction,
@@ -102,7 +108,11 @@ export async function getAuthSecret(): Promise<string> {
 export interface SessionPayload {
   sub: string;
   exp: number;
+  userCode?: string;
   name?: string;
+  email?: string;
+  phone?: string;
+  birthDate?: string;
   homeArea?: string;
   home?: PublicUser["home"];
   work?: PublicUser["work"];
@@ -110,7 +120,11 @@ export interface SessionPayload {
 }
 
 export interface SessionProfile {
+  userCode?: string;
   name: string;
+  email?: string;
+  phone?: string | null;
+  birthDate?: string | null;
   homeArea: string;
   home?: PublicUser["home"];
   work?: PublicUser["work"];
@@ -131,8 +145,12 @@ export async function createSessionToken(
     exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS,
   };
   if (profile) {
+    if (profile.userCode) payload.userCode = normalizeUserCode(profile.userCode, userId);
     payload.name = profile.name;
     payload.homeArea = profile.homeArea;
+    if (profile.email) payload.email = profile.email;
+    if (profile.phone) payload.phone = profile.phone;
+    if (profile.birthDate) payload.birthDate = profile.birthDate;
     if (profile.home) payload.home = profile.home;
     if (profile.work) payload.work = profile.work;
     if (typeof profile.alertRadiusKm === "number") payload.alertRadiusKm = profile.alertRadiusKm;
@@ -167,12 +185,20 @@ export async function verifySessionToken(
     return null;
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-  const { sub, exp, name, homeArea, home, work, alertRadiusKm } = parsed as Record<string, unknown>;
+  const { sub, exp, userCode, name, email, phone, birthDate, homeArea, home, work, alertRadiusKm } =
+    parsed as Record<string, unknown>;
   if (typeof sub !== "string" || sub.length === 0) return null;
   if (typeof exp !== "number" || !Number.isFinite(exp)) return null;
   if (exp * 1000 <= now) return null;
-  const payload: SessionPayload = { sub, exp };
+  const payload: SessionPayload = { sub, exp, userCode: normalizeUserCode(userCode, sub) };
   if (typeof name === "string" && name.length > 0 && name.length <= NAME_MAX_LENGTH) payload.name = name;
+  if (typeof email === "string" && email.length > 0 && email.length <= EMAIL_MAX_LENGTH) {
+    payload.email = email;
+  }
+  const sessionPhone = normalizePhone(phone);
+  if (sessionPhone) payload.phone = sessionPhone;
+  const sessionBirthDate = normalizeBirthDate(birthDate, new Date(now));
+  if (sessionBirthDate) payload.birthDate = sessionBirthDate;
   if (
     typeof homeArea === "string" &&
     homeArea.length > 0 &&
@@ -249,7 +275,12 @@ export function serializeClearSessionCookie(request: Request): string {
 }
 
 export async function createSessionCookieHeader(
-  user: Pick<PublicUser, "id" | "name" | "homeArea" | "home" | "work" | "alertRadiusKm"> | string,
+  user:
+    | Pick<
+        PublicUser,
+        "id" | "name" | "homeArea" | "home" | "work" | "alertRadiusKm" | "userCode" | "email" | "phone" | "birthDate"
+      >
+    | string,
   request: Request,
   now: number = Date.now(),
 ): Promise<string> {
@@ -258,7 +289,11 @@ export async function createSessionCookieHeader(
     typeof user === "string"
       ? undefined
       : {
+          userCode: user.userCode,
           name: user.name,
+          email: user.email,
+          phone: user.phone ?? null,
+          birthDate: user.birthDate ?? null,
           homeArea: user.homeArea,
           home: user.home ?? null,
           work: user.work ?? null,
@@ -270,8 +305,11 @@ export async function createSessionCookieHeader(
 export function toPublicUser(user: StoredUser): PublicUser {
   return {
     id: user.id,
+    userCode: user.userCode,
     name: user.name,
     email: user.email,
+    phone: user.phone ?? null,
+    birthDate: user.birthDate ?? null,
     homeArea: user.homeArea,
     home: user.home ?? null,
     work: user.work ?? null,
@@ -285,8 +323,11 @@ export function toFallbackPublicUser(payload: SessionPayload): PublicUser | null
   if (!payload.name) return null;
   return {
     id: payload.sub,
+    userCode: payload.userCode ?? normalizeUserCode(undefined, payload.sub),
     name: payload.name,
-    email: "",
+    email: payload.email ?? "",
+    phone: payload.phone ?? null,
+    birthDate: payload.birthDate ?? null,
     homeArea: payload.homeArea ?? "",
     home: payload.home ?? null,
     work: payload.work ?? null,
@@ -371,8 +412,13 @@ export async function signUpUser(body: Record<string, unknown>, now: Date = new 
     if (taken) {
       throw apiError(409, "EMAIL_TAKEN", "Email ini sudah terdaftar. Silakan masuk.", "email");
     }
+    let userCode = generateUserCode();
+    while (data.users.some((candidate) => candidate.userCode === userCode)) {
+      userCode = generateUserCode();
+    }
     const user: StoredUser = {
       id: randomUUID(),
+      userCode,
       name: name.value,
       email: email.value,
       passwordHash,
@@ -411,12 +457,16 @@ export async function authenticateUser(body: Record<string, unknown>): Promise<P
 }
 
 export interface ProfileUpdate {
+  name?: string;
+  email?: string;
+  phone?: string | null;
+  birthDate?: string | null;
   home?: PublicUser["home"];
   work?: PublicUser["work"];
   alertRadiusKm?: number;
 }
 
-/** Persists personalisation on the stored user. Returns null when the store has no such user. */
+/** Persists profile/personalisation on the stored user. Returns null when the store has no such user. */
 export async function updateUserProfile(
   userId: string,
   update: ProfileUpdate,
@@ -424,9 +474,34 @@ export async function updateUserProfile(
   return withStoreTransaction((data) => {
     const user = data.users.find((candidate) => candidate.id === userId);
     if (!user) return null;
+    if (update.name !== undefined) user.name = update.name;
+    if (update.email !== undefined) {
+      const taken = data.users.some(
+        (candidate) => candidate.id !== userId && candidate.email === update.email,
+      );
+      if (taken) {
+        throw apiError(409, "EMAIL_TAKEN", "Email ini sudah dipakai akun lain.", "email");
+      }
+      user.email = update.email;
+    }
+    if (update.phone !== undefined) user.phone = update.phone ?? undefined;
+    if (update.birthDate !== undefined) user.birthDate = update.birthDate ?? undefined;
     if (update.home !== undefined) user.home = update.home;
     if (update.work !== undefined) user.work = update.work;
     if (typeof update.alertRadiusKm === "number") user.alertRadiusKm = update.alertRadiusKm;
     return user;
   });
+}
+
+export interface PasswordAccountSummary {
+  userId: string;
+  email: string;
+  name: string;
+}
+
+/** Looks up the account id for password reset without exposing the record. */
+export async function findAccountByEmail(email: string): Promise<PasswordAccountSummary | null> {
+  const data = await readStoreData();
+  const user = data.users.find((candidate) => candidate.email === email);
+  return user ? { userId: user.id, email: user.email, name: user.name } : null;
 }

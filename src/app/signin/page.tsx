@@ -15,6 +15,7 @@ interface SignInPageProps {
 export default async function SignInPage({ searchParams }: SignInPageProps) {
   const params = await searchParams;
   const nextParam = typeof params.next === "string" ? params.next : "";
+  const resetNotice = params.reset === "success";
   const signUpHref = authHrefWithNext("/signup", nextParam);
 
   return (
@@ -31,7 +32,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
             jalan di peta live dan menyimpan jadwal perjalanan di akun, termasuk menerima
             pengingat. Tanpa akun, jadwal perjalanan hanya tersimpan di browser ini.
           </p>
-          <SignInForm nextParam={nextParam} />
+          <SignInForm nextParam={nextParam} resetNotice={resetNotice} />
           <p className="mt-5 text-center text-[13px] leading-relaxed text-muted">
             Belum punya akun?{" "}
             <Link

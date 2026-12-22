@@ -1,6 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import {
+  MAX_TRANSACTION_ATTEMPTS,
+  isBlobBackend,
+  isBlobConflict,
+  readDocument,
+  retryDelayMs,
+  wait,
+  writeDocument,
+  type DocumentLocation,
+} from "@/lib/server/documentStore";
 import { getDataDir } from "@/lib/server/store";
 
 /**
@@ -282,45 +291,43 @@ function logCorruptOnce(): void {
   }
 }
 
-/** Reads the push file. Missing file -> empty. Corrupt file -> empty plus a one-time warning. */
-export async function readPushData(): Promise<PushData> {
-  const file = getPushFilePath();
-  let raw: string;
+function pushLocation(): DocumentLocation {
+  return {
+    filePath: getPushFilePath(),
+    blobPathname: process.env.RADAR_PUSH_BLOB_PATH?.trim() || "radar/push.json",
+  };
+}
+
+function parsePushSnapshot(text: string | null): PushData {
+  if (text === null) return emptyPushData();
   try {
-    raw = await fs.readFile(/* turbopackIgnore: true */ file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyPushData();
-    throw error;
-  }
-  try {
-    return parsePushData(raw);
+    return parsePushData(text);
   } catch {
     logCorruptOnce();
-    // Preserve the unreadable file before the next write replaces it.
+    // Preserve the unreadable file before the next file-backend write replaces it.
     globalPush.__radarPushCorruptBackupPending = true;
     return emptyPushData();
   }
 }
 
-async function writePushData(data: PushData): Promise<void> {
-  const file = getPushFilePath();
-  const dir = path.dirname(file);
-  await fs.mkdir(dir, { recursive: true });
-  if (globalPush.__radarPushCorruptBackupPending) {
-    globalPush.__radarPushCorruptBackupPending = false;
-    await fs.copyFile(file, `${file}.corrupt`).catch(() => undefined);
-  }
-  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`);
-  try {
-    await fs.writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    await fs.rename(tmp, file);
-  } catch (error) {
-    await fs.unlink(tmp).catch(() => undefined);
-    throw error;
-  }
+/** Reads the push document (file or Blob). Missing -> empty. Corrupt -> empty plus a one-time warning. */
+export async function readPushData(): Promise<PushData> {
+  const snapshot = await readDocument(pushLocation());
+  return parsePushSnapshot(snapshot.text);
 }
 
-/** Runs `mutate` exclusively against the latest file contents (same pattern as store.ts). */
+async function writePushData(data: PushData, etag: string | null): Promise<void> {
+  const location = pushLocation();
+  if (globalPush.__radarPushCorruptBackupPending) {
+    globalPush.__radarPushCorruptBackupPending = false;
+    if (!isBlobBackend()) {
+      await fs.copyFile(location.filePath, `${location.filePath}.corrupt`).catch(() => undefined);
+    }
+  }
+  await writeDocument(location, `${JSON.stringify(data, null, 2)}\n`, etag);
+}
+
+/** Runs `mutate` exclusively against the latest document; Blob ETag conflicts retry. */
 async function withPushTransaction<T>(mutate: (data: PushData) => T | Promise<T>): Promise<T> {
   if (!globalPush.__radarPushQueue) globalPush.__radarPushQueue = { tail: Promise.resolve() };
   const state = globalPush.__radarPushQueue;
@@ -331,10 +338,19 @@ async function withPushTransaction<T>(mutate: (data: PushData) => T | Promise<T>
   });
   await previous;
   try {
-    const data = await readPushData();
-    const result = await mutate(data);
-    await writePushData(data);
-    return result;
+    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
+      const snapshot = await readDocument(pushLocation());
+      const data = parsePushSnapshot(snapshot.text);
+      const result = await mutate(data);
+      try {
+        await writePushData(data, snapshot.etag);
+        return result;
+      } catch (error) {
+        if (!isBlobConflict(error) || attempt === MAX_TRANSACTION_ATTEMPTS - 1) throw error;
+        await wait(retryDelayMs(attempt));
+      }
+    }
+    throw new Error("Push store transaction attempts exhausted.");
   } finally {
     release();
   }
