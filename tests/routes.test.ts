@@ -33,7 +33,7 @@ function findOption(result: RouteSearchResponse, predicate: (option: RouteOption
 
 function expectValidResponse(result: RouteSearchResponse) {
   expect(result.options.length).toBeGreaterThanOrEqual(5);
-  expect(result.options.length).toBeLessThanOrEqual(15);
+  expect(result.options.length).toBeLessThanOrEqual(64);
 
   const ids = new Set(result.options.map((option) => option.id));
   expect(ids.size).toBe(result.options.length);
@@ -47,7 +47,7 @@ function expectValidResponse(result: RouteSearchResponse) {
     expect(Number.isFinite(option.optimalScore)).toBe(true);
     expect(option.optimalScore).toBeGreaterThanOrEqual(0);
     expect(option.optimalScore).toBeLessThanOrEqual(100);
-    expect(option.estimatedFareIdr).toBeGreaterThan(0);
+    expect(option.estimatedFareIdr).toBeGreaterThanOrEqual(0);
     expect(option.estimatedFareIdr % 500).toBe(0);
     expect(option.durationMin).toBeGreaterThan(0);
     expect(option.distanceKm).toBeGreaterThan(0);

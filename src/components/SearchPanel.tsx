@@ -72,7 +72,7 @@ function AddressBlock({ id, address }: AddressBlockProps) {
       ) : null}
       {approximate ? (
         <p className="mt-0.5 text-[11px] font-medium leading-snug text-coral">
-          Nomor rumah tidak ditemukan di OSM — titik di jalan
+          Nomor rumah tidak ditemukan — titik di jalan
         </p>
       ) : null}
     </div>
@@ -115,7 +115,7 @@ export function SearchPanel({
             <LocationCombobox
               id="origin"
               label="Asal"
-              placeholder="Stasiun, kawasan, landmark…"
+              placeholder="Alamat, stasiun, tempat di Indonesia…"
               value={originText}
               selectedId={originSelectedId}
               locations={locations}
@@ -149,7 +149,7 @@ export function SearchPanel({
             <LocationCombobox
               id="destination"
               label="Tujuan"
-              placeholder="Stasiun, kawasan, landmark…"
+              placeholder="Alamat, stasiun, tempat di Indonesia…"
               value={destinationText}
               selectedId={destinationSelectedId}
               locations={locations}

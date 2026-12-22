@@ -18,7 +18,7 @@ import {
 } from "@/lib/engine/search";
 import { geocodeQuery, locationFromPlaceInput } from "@/lib/server/geocode";
 import { fetchRoadRoute } from "@/lib/server/roadRouting";
-import { planTransit } from "@/lib/transit/plan";
+import { planTransit, planTransitAlternatives } from "@/lib/transit/plan";
 
 type Role = "origin" | "destination";
 
@@ -29,15 +29,15 @@ export interface LiveSearchOptions {
 
 interface ResolvedPlace {
   location: CommuterLocation;
-  source: "curated" | "osm";
+  source: "curated" | "osm" | "tomtom";
 }
 
 function placeError(role: Role, kind: "MISSING" | "UNKNOWN"): RouteSearchError {
   const code = `${kind}_${role === "origin" ? "ORIGIN" : "DESTINATION"}`;
   const message =
     kind === "MISSING"
-      ? `Choose a ${role} in Jabodetabek to plan your trip.`
-      : `We couldn't find that ${role} in our Jabodetabek coverage. Try another area or landmark.`;
+      ? `Choose a ${role} in Indonesia to plan your trip.`
+      : `We couldn't find that ${role} in Indonesia. Try another area or landmark.`;
   return new RouteSearchError(code, message, role);
 }
 
@@ -63,7 +63,9 @@ export function readAddress(value: unknown): IndonesianAddress | undefined {
     postcode: text("postcode"),
     approximate: raw.approximate === true,
     source:
-      source === "nominatim" || source === "photon" || source === "curated" ? source : "manual",
+      source === "nominatim" || source === "photon" || source === "tomtom" || source === "curated"
+        ? source
+        : "manual",
     rtRwSource: rtRwSource === "osm" || rtRwSource === "manual" ? rtRwSource : undefined,
   };
 }
@@ -89,6 +91,7 @@ function readPlace(value: unknown, role: Role): RoutePlaceInput | undefined {
     name,
     area: readSearchString(raw.area, `${role}Place.area`),
     region: readSearchString(raw.region, `${role}Place.region`),
+    province: readSearchString(raw.province, `${role}Place.province`),
     category: readSearchString(raw.category, `${role}Place.category`),
     lat,
     lng,
@@ -115,12 +118,12 @@ async function resolvePlaceLive(
 
   if (place) {
     const picked = locationFromPlaceInput(place);
-    if (picked) return { location: picked, source: "osm" };
+    if (picked) return { location: picked, source: picked.source ?? "osm" };
   }
 
   if (queryRaw !== undefined) {
     const remote = await geocodeQuery(queryRaw, fetchImpl);
-    if (remote) return { location: remote, source: "osm" };
+    if (remote) return { location: remote, source: remote.source ?? "osm" };
   }
 
   throw placeError(role, "UNKNOWN");
@@ -167,14 +170,21 @@ export async function searchRoutesLive(
     resolvePlaceLive(destinationId, destinationQuery, destinationPlace, "destination", fetchImpl),
   ]);
 
-  const krl = planTransit(origin.location, destination.location, {
+  const transitPlans = planTransitAlternatives(origin.location, destination.location, {
     departure: departure.instant,
-    modes: ["krl"],
   });
-  const transjakarta = planTransit(origin.location, destination.location, {
-    departure: departure.instant,
-    networks: ["TransJakarta"],
-  });
+  const krl =
+    transitPlans.find((plan) => plan.network === "KRL") ??
+    planTransit(origin.location, destination.location, {
+      departure: departure.instant,
+      modes: ["krl"],
+    });
+  const transjakarta =
+    transitPlans.find((plan) => plan.network === "TransJakarta") ??
+    planTransit(origin.location, destination.location, {
+      departure: departure.instant,
+      networks: ["TransJakarta"],
+    });
 
   const road = toRoadMetrics(
     await fetchRoadRoute(origin.location, destination.location, fetchImpl),
@@ -186,6 +196,7 @@ export async function searchRoutesLive(
     road,
     krl: krl ?? undefined,
     transjakarta: transjakarta ?? undefined,
+    transitPlans,
   };
 
   // The combined options only exist for longer trips; fetch their road legs only then.
@@ -207,10 +218,16 @@ export async function searchRoutesLive(
     context.lastMileRoad = toRoadMetrics(lastMileRoad);
   }
 
+  const liveGeocoding =
+    origin.source === "tomtom" || destination.source === "tomtom"
+      ? "tomtom"
+      : origin.source === "osm" || destination.source === "osm"
+        ? "osm"
+        : "curated";
   const dataSources: RouteDataSources = {
-    geocoding: origin.source === "osm" || destination.source === "osm" ? "osm" : "curated",
+    geocoding: liveGeocoding,
     routing: road ? road.source : "heuristic",
-    transit: krl || transjakarta ? "gtfs" : "heuristic",
+    transit: krl || transjakarta || transitPlans.length > 0 ? "gtfs" : "heuristic",
     live: road !== undefined,
   };
   context.dataSources = dataSources;

@@ -8,6 +8,14 @@ export const JABODETABEK_BOUNDS = {
   maxLng: 107.5,
 } as const;
 
+/** Generous bounding box around the Indonesian archipelago (Sabang to Merauke). */
+export const INDONESIA_BOUNDS = {
+  minLat: -11.2,
+  maxLat: 6.2,
+  minLng: 94.8,
+  maxLng: 141.2,
+} as const;
+
 const MARKED_NUMBER = /\b(?:no|nomer|nomor)\.?\s*(\d+[a-z]?)\b/i;
 const TRAILING_NUMBER = /\b(\d+[a-z]?)$/i;
 const STREET_PREFIX = /\b(?:jalan|jln|jl)(?:\.\s*|\s+|$)/gi;
@@ -34,9 +42,9 @@ export interface ParsedIndonesianQuery {
   /** Typed text without the house number and with the street prefix normalized to "Jalan". */
   street: string;
   houseNumber?: string;
-  /** Nominatim query: the normalized street plus a bare house number, which Nominatim understands. */
+  /** Geocoder query with the normalized street plus a bare house number, which both Photon and Nominatim understand. */
   nominatimQuery: string;
-  /** Photon queries, most specific first: original, street with "Jalan", street without it. */
+  /** Typeahead queries, most specific first: street with number, street with "Jalan", street without it. */
   variants: string[];
 }
 
@@ -57,7 +65,7 @@ export function parseIndonesianQuery(raw: string): ParsedIndonesianQuery {
   const street = normalizeStreet(withoutNumber);
   const bare = street.replace(/^jalan\s+/i, "");
   const withNumber = number ? normalizeStreet(head + number + tail) : street;
-  const variants = [original, street, bare].filter(
+  const variants = [withNumber, street, bare].filter(
     (variant, index, all) => variant.length > 0 && all.indexOf(variant) === index,
   );
 
@@ -198,6 +206,34 @@ export function addressFromPhoton(
     approximate: approximateFor(typedHouseNumber, houseNumber),
     source: "photon",
     rtRwSource: rt || rw ? "osm" : undefined,
+  };
+}
+
+export interface TomtomAddressFields {
+  streetName?: string;
+  streetNumber?: string;
+  municipalitySubdivision?: string;
+  municipality?: string;
+  countrySecondarySubdivision?: string;
+  countrySubdivision?: string;
+  postalCode?: string;
+}
+
+export function addressFromTomtom(
+  fields: TomtomAddressFields,
+  typedHouseNumber?: string,
+): IndonesianAddress {
+  const houseNumber = houseNumberOf(fields.streetNumber);
+  const provinsi = text(fields.countrySubdivision);
+  return {
+    street: text(fields.streetName),
+    houseNumber,
+    kelurahan: text(fields.municipalitySubdivision),
+    kabupaten: text(fields.municipality) ?? text(fields.countrySecondarySubdivision),
+    provinsi,
+    postcode: text(fields.postalCode),
+    approximate: approximateFor(typedHouseNumber, houseNumber),
+    source: "tomtom",
   };
 }
 

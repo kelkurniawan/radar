@@ -23,6 +23,7 @@ import {
   getVehicleSnapshots,
   vehicleVisibleFor,
   type SoftLayerVisibility,
+  type SoftTransitLine,
 } from "@/lib/softmap/network";
 import {
   SoftIncidentIcon,
@@ -59,6 +60,7 @@ export interface MonitorSchematicMapProps {
   layers?: SoftLayerVisibility;
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
+  selectedLine?: SoftTransitLine | null;
   clockMs?: number;
 }
 
@@ -118,6 +120,7 @@ export function MonitorSchematicMap({
   layers = DEFAULT_SOFT_LAYERS,
   selectedVehicleId = null,
   onSelectVehicle,
+  selectedLine = null,
   clockMs,
 }: MonitorSchematicMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -189,6 +192,14 @@ export function MonitorSchematicMap({
     () => getVehicleSnapshots(now).filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
     [layers, now],
   );
+
+  const selectedLineSmooth = useMemo(() => {
+    if (!selectedLine || selectedLine.path.length < 2) return null;
+    return buildSmoothPath(
+      selectedLine.path.map((point) => projectToCore(point.lat, point.lng)),
+      { closed: false, tension: 0.45 },
+    );
+  }, [selectedLine]);
 
   const viewBox = `${roundView(fit.vx)} ${roundView(fit.vy)} ${roundView(fit.vw)} ${roundView(fit.vh)}`;
   const networkLabel =
@@ -269,20 +280,21 @@ export function MonitorSchematicMap({
             ? TRANSIT_LINES.filter((line) => line.group === "rail").map((line) => {
                 const d = LINE_SMOOTH.get(line.id);
                 if (!d) return null;
+                const dim = Boolean(selectedLineSmooth);
                 return (
                   <g key={`rail-${line.id}`}>
                     <path
                       d={d}
                       stroke="#FFFDF9"
                       strokeWidth={6}
-                      strokeOpacity={0.92}
+                      strokeOpacity={dim ? 0.35 : 0.92}
                       vectorEffect="non-scaling-stroke"
                     />
                     <path
                       d={d}
                       stroke={line.color}
                       strokeWidth={3.4}
-                      strokeOpacity={0.95}
+                      strokeOpacity={dim ? 0.32 : 0.95}
                       vectorEffect="non-scaling-stroke"
                     />
                   </g>
@@ -294,13 +306,14 @@ export function MonitorSchematicMap({
             ? TRANSIT_LINES.filter((line) => line.group === "bus").map((line) => {
                 const d = LINE_SMOOTH.get(line.id);
                 if (!d) return null;
+                const dim = Boolean(selectedLineSmooth);
                 return (
                   <g key={`bus-${line.id}`}>
                     <path
                       d={d}
                       stroke="#FFFDF9"
                       strokeWidth={4.4}
-                      strokeOpacity={0.7}
+                      strokeOpacity={dim ? 0.25 : 0.7}
                       vectorEffect="non-scaling-stroke"
                     />
                     <path
@@ -308,13 +321,47 @@ export function MonitorSchematicMap({
                       stroke={line.color}
                       strokeWidth={2.2}
                       strokeDasharray="7 5"
-                      strokeOpacity={0.95}
+                      strokeOpacity={dim ? 0.25 : 0.95}
                       vectorEffect="non-scaling-stroke"
                     />
                   </g>
                 );
               })
             : null}
+
+          {selectedLineSmooth ? (
+            <g data-testid="soft-selected-line-schematic">
+              <path
+                d={selectedLineSmooth}
+                stroke="#FFB38A"
+                strokeWidth={15}
+                strokeOpacity={0.4}
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={selectedLineSmooth}
+                stroke="#0B0F0D"
+                strokeWidth={9.5}
+                strokeOpacity={0.95}
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={selectedLineSmooth}
+                stroke="#F26B3A"
+                strokeWidth={6}
+                strokeOpacity={1}
+                vectorEffect="non-scaling-stroke"
+              />
+              <path
+                d={selectedLineSmooth}
+                stroke="#FFFDF9"
+                strokeWidth={1.7}
+                strokeDasharray="5 7"
+                strokeOpacity={0.95}
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          ) : null}
 
           {layers.rail
             ? STATION_POINTS.map((station) => {
@@ -328,6 +375,24 @@ export function MonitorSchematicMap({
                     fill={station.color}
                     stroke="#FFFDF9"
                     strokeWidth={1.5}
+                    opacity={selectedLineSmooth ? 0.4 : 1}
+                  />
+                );
+              })
+            : null}
+
+          {selectedLine
+            ? selectedLine.stations.map((station) => {
+                const point = projectToCore(station.lat, station.lng);
+                return (
+                  <circle
+                    key={`selected-station-${station.name}-${station.lat}`}
+                    cx={point.x}
+                    cy={point.y}
+                    r={3.4}
+                    fill="#FFFDF9"
+                    stroke="#F26B3A"
+                    strokeWidth={2}
                   />
                 );
               })

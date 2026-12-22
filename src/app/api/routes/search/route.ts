@@ -55,6 +55,7 @@ function readPlace(value: unknown, field: "origin" | "destination"): RoutePlaceI
     name,
     area: text("area"),
     region: text("region"),
+    province: text("province"),
     category: text("category"),
     lat,
     lng,

@@ -1,4 +1,5 @@
 import {
+  INDONESIA_BOUNDS,
   JABODETABEK_BOUNDS,
   addressFromNominatim,
   addressFromPhoton,
@@ -7,6 +8,7 @@ import {
   parseIndonesianQuery,
 } from "@/lib/address/indonesian";
 import { searchNominatim, type NominatimResult } from "@/lib/server/nominatim";
+import { searchTomtom, type TomtomSearchResult } from "@/lib/server/tomtomSearch";
 import type {
   CommuterLocation,
   IndonesianAddress,
@@ -15,13 +17,13 @@ import type {
 } from "@/types/commute";
 
 /**
- * Live place lookup backed by OpenStreetMap data through the public Photon and
- * Nominatim geocoders (keyless, fair-use). Results are bounded to Jabodetabek,
- * cached in memory, and always fall back to the curated dataset when the
- * network fails.
+ * Live place lookup backed by TomTom Search (when TOMTOM_API_KEY has Search
+ * access) and OpenStreetMap through the public Photon and Nominatim geocoders
+ * (keyless, fair-use). Results cover all of Indonesia with a Jabodetabek bias,
+ * are cached in memory, and degrade to the keyless sources when needed.
  */
 
-export { JABODETABEK_BOUNDS };
+export { JABODETABEK_BOUNDS, INDONESIA_BOUNDS };
 
 const PHOTON_URL = "https://photon.komoot.io/api/";
 const USER_AGENT = "RADAR/1.0 (open-source commuter demo; local use)";
@@ -30,6 +32,8 @@ const CACHE_MAX = 400;
 const REQUEST_TIMEOUT_MS = 4500;
 /** Two hits closer than this with the same name are the same place. */
 const DEDUPE_KM = 0.12;
+/** A non-matching hit is kept only when it is this close to the best match (e.g. a landmark next door). */
+const NEARBY_RELATED_KM = 25;
 
 interface PhotonProperties {
   osm_id?: number | string;
@@ -81,6 +85,17 @@ export function normalizePlaceText(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+export function inIndonesia(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= INDONESIA_BOUNDS.minLat &&
+    lat <= INDONESIA_BOUNDS.maxLat &&
+    lng >= INDONESIA_BOUNDS.minLng &&
+    lng <= INDONESIA_BOUNDS.maxLng
+  );
 }
 
 export function inJabodetabek(lat: number, lng: number): boolean {
@@ -156,16 +171,22 @@ function toLocation(feature: PhotonFeature, typedHouseNumber?: string): Commuter
   if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
   const lng = Number(coordinates[0]);
   const lat = Number(coordinates[1]);
-  if (!inJabodetabek(lat, lng)) return null;
+  if (!inIndonesia(lat, lng)) return null;
 
   const properties = feature.properties ?? {};
+  if (
+    typeof properties.countrycode === "string" &&
+    properties.countrycode.trim().toUpperCase() !== "ID"
+  ) {
+    return null;
+  }
   const name = (properties.name ?? properties.street ?? "").trim();
   if (!name) return null;
 
   const area =
-    [properties.district, properties.city, properties.county].find(
+    [properties.city, properties.county, properties.locality, properties.district].find(
       (part): part is string => typeof part === "string" && part.trim().length > 0,
-    )?.trim() ?? "Jabodetabek";
+    )?.trim() ?? "Indonesia";
 
   const osmType = (properties.osm_type ?? "n").slice(0, 1).toLowerCase();
   const osmId = properties.osm_id ?? `${lat.toFixed(5)},${lng.toFixed(5)}`;
@@ -173,11 +194,13 @@ function toLocation(feature: PhotonFeature, typedHouseNumber?: string): Commuter
     .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
     .map((part) => part.trim());
   const address = addressFromPhoton(properties, typedHouseNumber);
+  const province = properties.state?.trim() || undefined;
 
   return {
     id: `geo:${osmType}${osmId}`,
     name,
     area,
+    ...(province ? { province } : {}),
     region: regionFromCoords(lat, lng),
     category: categoryFor(properties, name),
     lat: round6(lat),
@@ -191,18 +214,37 @@ function toLocation(feature: PhotonFeature, typedHouseNumber?: string): Commuter
   };
 }
 
+function fromTomtom(result: TomtomSearchResult): CommuterLocation {
+  return {
+    id: result.id,
+    name: result.name,
+    area: result.area,
+    ...(result.province ? { province: result.province } : {}),
+    region: regionFromCoords(result.lat, result.lng),
+    category: result.category,
+    lat: result.lat,
+    lng: result.lng,
+    aliases: result.aliases,
+    description: result.description,
+    source: "tomtom",
+    address: result.address,
+  };
+}
+
 function fromNominatim(result: NominatimResult, typedHouseNumber?: string): CommuterLocation | null {
-  if (!inJabodetabek(result.lat, result.lng)) return null;
+  if (!inIndonesia(result.lat, result.lng)) return null;
 
   const address = addressFromNominatim(result.address, typedHouseNumber);
   const aliases = [address.street, address.kelurahan, address.kecamatan, ...result.altNames].filter(
     (part): part is string => Boolean(part),
   );
+  const province = address.provinsi;
 
   return {
     id: `geo:${result.osmType.slice(0, 1).toLowerCase()}${result.osmId}`,
     name: result.name,
-    area: address.kecamatan ?? address.kabupaten ?? "Jabodetabek",
+    area: address.kecamatan ?? address.kabupaten ?? "Indonesia",
+    ...(province ? { province } : {}),
     region: regionFromCoords(result.lat, result.lng),
     category:
       result.type === "house"
@@ -321,10 +363,10 @@ async function searchPhoton(
       url.searchParams.set(
         "bbox",
         [
-          JABODETABEK_BOUNDS.minLng,
-          JABODETABEK_BOUNDS.minLat,
-          JABODETABEK_BOUNDS.maxLng,
-          JABODETABEK_BOUNDS.maxLat,
+          INDONESIA_BOUNDS.minLng,
+          INDONESIA_BOUNDS.minLat,
+          INDONESIA_BOUNDS.maxLng,
+          INDONESIA_BOUNDS.maxLat,
         ].join(","),
       );
 
@@ -370,22 +412,55 @@ export async function searchPlacesRemote(
   }
 
   const parsed = parseIndonesianQuery(trimmed);
-  const [photon, nominatim] = await Promise.all([
+  const [tomtom, photon] = await Promise.all([
+    searchTomtom(parsed.nominatimQuery, limit, fetchImpl, parsed.houseNumber),
     searchPhoton(parsed.variants, limit, parsed.houseNumber, fetchImpl),
-    searchNominatim(parsed.nominatimQuery, limit, fetchImpl),
   ]);
 
-  const fromOsm = nominatim.results
-    .map((result) => fromNominatim(result, parsed.houseNumber))
-    .filter((location): location is CommuterLocation => location !== null);
-  const merged = dedupe([...fromOsm, ...photon.results]);
-  // The street the user actually typed comes first; a geocoder's other hits stay below it.
-  const results = merged
-    .map((location) => ({ location, score: relevance(location, parsed.street) }))
-    .sort((a, b) => b.score - a.score)
-    .map((entry) => entry.location)
-    .slice(0, limit);
-  const degraded = photon.degraded && nominatim.degraded;
+  const rank = (locations: CommuterLocation[]): CommuterLocation[] => {
+    const scored = locations
+      .map((location) => ({ location, score: relevance(location, parsed.street) }))
+      .sort((a, b) => b.score - a.score);
+    const topRelevant = scored.find((entry) => entry.score > 0);
+    if (!topRelevant) return [];
+    // Keep places that actually match the typed text first; a zero-score hit is only
+    // kept as a nearby related suggestion when it sits next to the best match.
+    return scored
+      .filter(
+        (entry) =>
+          entry.score > 0 ||
+          haversineKm(entry.location, topRelevant.location) <= NEARBY_RELATED_KM,
+      )
+      .map((entry) => entry.location);
+  };
+
+  let merged = rank(dedupe([...tomtom.results.map(fromTomtom), ...photon.results]));
+  const hasExactHouse =
+    parsed.houseNumber !== undefined &&
+    merged.some(
+      (location) =>
+        location.address?.houseNumber !== undefined &&
+        normalizePlaceText(location.address.houseNumber) === normalizePlaceText(parsed.houseNumber ?? "") &&
+        !location.address.approximate,
+    );
+  // Nominatim is throttled to ~1 request/second, so it is only asked when the fast
+  // sources found nothing useful or could not confirm a typed house number.
+  const needsNominatim = merged.length === 0 || (parsed.houseNumber !== undefined && !hasExactHouse);
+
+  let nominatimDegraded = false;
+  if (needsNominatim) {
+    const nominatim = await searchNominatim(parsed.nominatimQuery, limit, fetchImpl);
+    nominatimDegraded = nominatim.degraded;
+    const fromOsm = nominatim.results
+      .map((result) => fromNominatim(result, parsed.houseNumber))
+      .filter((location): location is CommuterLocation => location !== null);
+    merged = rank(dedupe([...fromOsm, ...merged]));
+  }
+
+  const results = merged.slice(0, limit);
+  const degraded = needsNominatim
+    ? photon.degraded && nominatimDegraded
+    : photon.degraded && tomtom.degraded;
 
   if (!degraded) {
     const store = cache();
@@ -415,6 +490,7 @@ export function locationFromPlaceInput(
     name: string;
     area?: string;
     region?: string;
+    province?: string;
     category?: string;
     lat: number;
     lng: number;
@@ -422,7 +498,7 @@ export function locationFromPlaceInput(
     address?: IndonesianAddress;
   },
 ): CommuterLocation | null {
-  if (!inJabodetabek(place.lat, place.lng)) return null;
+  if (!inIndonesia(place.lat, place.lng)) return null;
   const name = place.name.trim();
   if (!name) return null;
   const region = place.region;
@@ -430,17 +506,19 @@ export function locationFromPlaceInput(
     region === "Jakarta" || region === "Bogor" || region === "Depok" || region === "Tangerang" || region === "Bekasi"
       ? region
       : regionFromCoords(place.lat, place.lng);
+  const source = place.id?.startsWith("geo:tt") ? "tomtom" : "osm";
   return {
     id: place.id && place.id.startsWith("geo:") ? place.id : `geo:${place.lat.toFixed(5)},${place.lng.toFixed(5)}`,
     name,
-    area: place.area?.trim() || "Jabodetabek",
+    area: place.area?.trim() || "Indonesia",
+    ...(place.province?.trim() ? { province: place.province.trim() } : {}),
     region: validRegion,
     category: isLocationCategory(place.category) ? place.category : "landmark",
     lat: place.lat,
     lng: place.lng,
     aliases: [],
     description: place.description?.trim() ?? "",
-    source: "osm",
+    source,
     address: place.address,
   };
 }

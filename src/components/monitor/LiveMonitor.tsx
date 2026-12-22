@@ -53,6 +53,7 @@ import {
   DEFAULT_SOFT_LAYERS,
   TRANSIT_SCHEDULE_META,
   type SoftLayerVisibility,
+  type SoftTransitLine,
 } from "@/lib/softmap/network";
 import { SoftIncidentIcon } from "@/components/softmap/icons";
 import { MapHomeSheet, type HomeTab, type SheetSnap } from "./MapHomeSheet";
@@ -115,6 +116,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [selectedLine, setSelectedLine] = useState<SoftTransitLine | null>(null);
   const [layers, setLayers] = useState<SoftLayerVisibility>(DEFAULT_SOFT_LAYERS);
   const [clockMs, setClockMs] = useState<number>(() =>
     initialSnapshot ? new Date(initialSnapshot.generatedAt).getTime() : 0,
@@ -150,12 +152,18 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const selectIncident = useCallback((id: string | null) => {
     setSelectedId(id);
-    if (id) setSelectedVehicleId(null);
+    if (id) {
+      setSelectedVehicleId(null);
+      setSelectedLine(null);
+    }
   }, []);
 
   const selectVehicle = useCallback((id: string | null) => {
     setSelectedVehicleId(id);
-    if (id) setSelectedId(null);
+    if (id) {
+      setSelectedId(null);
+      setSelectedLine(null);
+    }
   }, []);
 
   // On phones, picking anything on the map or in a list collapses the sheet back to the
@@ -181,6 +189,18 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       revealOnMap(id);
     },
     [revealOnMap, selectVehicle],
+  );
+
+  const selectLineFromMap = useCallback(
+    (line: SoftTransitLine | null) => {
+      setSelectedLine(line);
+      if (line) {
+        setSelectedId(null);
+        setSelectedVehicleId(null);
+      }
+      revealOnMap(line ? line.id : null);
+    },
+    [revealOnMap],
   );
 
   const load = useCallback(async (mode: LoadMode) => {
@@ -428,7 +448,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       filteredAlerts.some((alert) => alert.id === selectedId)
     );
   }, [filteredAlerts, filteredReports, selectedId]);
-  const hideFab = selectedIncidentVisible || Boolean(selectedVehicleId);
+  const hideFab = selectedIncidentVisible || Boolean(selectedVehicleId) || Boolean(selectedLine);
 
   // Stagger the visible incident cards with Anime.js whenever the filtered set changes.
   const cardsRef = useRef<HTMLDivElement>(null);
@@ -807,14 +827,17 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
     <div className="flex flex-col gap-3">
       <p className="text-[11.5px] leading-relaxed text-muted">
         Semua jalur KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, dan Bus
-        Integrasi ada di sini. Ketuk baris kendaraan untuk menandai posisinya di peta. Posisi
-        dihitung dari jadwal GTFS dan merupakan estimasi, bukan GPS resmi operator.
+        Integrasi ada di sini. Ketuk nama jalur untuk memperbesar dan menyorotnya di peta, atau
+        ketuk baris kendaraan untuk menandai posisinya. Posisi dihitung dari jadwal GTFS dan
+        merupakan estimasi, bukan GPS resmi operator.
       </p>
       <VehicleProgressRail
         clockMs={nowMs}
         layers={layers}
         selectedVehicleId={selectedVehicleId}
         onSelectVehicle={selectVehicleFromMap}
+        selectedLineId={selectedLine?.id ?? null}
+        onSelectLine={selectLineFromMap}
       />
     </div>
   );
@@ -972,6 +995,8 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
         nowMs={nowMs}
         selectedVehicleId={selectedVehicleId}
         onSelectVehicle={selectVehicleFromMap}
+        selectedLine={selectedLine}
+        onSelectLine={selectLineFromMap}
         layers={layers}
         onToggleLayer={toggleLayer}
         tomtomActive={tomtomActive}

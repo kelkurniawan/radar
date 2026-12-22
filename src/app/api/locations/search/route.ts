@@ -6,7 +6,8 @@ import type { CommuterLocation } from "@/types/commute";
 export const dynamic = "force-dynamic";
 
 const MAX_QUERY = 160;
-const ATTRIBUTION = "Data lokasi: © OpenStreetMap contributors (Photon, Nominatim)";
+const ATTRIBUTION_OSM = "Data lokasi: © OpenStreetMap contributors (Photon, Nominatim)";
+const ATTRIBUTION_TOMTOM = "Data lokasi: © TomTom · © OpenStreetMap contributors";
 
 function json(payload: unknown, status = 200): Response {
   return NextResponse.json(payload, { status, headers: { "Cache-Control": "no-store" } });
@@ -40,15 +41,19 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
   if (query.length < 2) {
-    return json({ results: [], degraded: false, attribution: ATTRIBUTION });
+    return json({ results: [], degraded: false, attribution: ATTRIBUTION_OSM });
   }
 
   const curated = COMMUTER_LOCATIONS.filter((location) => matchesQuery(location, query));
   const remote = await searchPlacesRemote(query, limit);
+  const results = merge(curated, remote.results, limit);
+  const attribution = results.some((location) => location.source === "tomtom")
+    ? ATTRIBUTION_TOMTOM
+    : ATTRIBUTION_OSM;
 
   return json({
-    results: merge(curated, remote.results, limit),
+    results,
     degraded: remote.degraded,
-    attribution: ATTRIBUTION,
+    attribution,
   });
 }

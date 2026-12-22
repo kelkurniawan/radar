@@ -56,9 +56,11 @@ function expectRouteError(fn: () => unknown, code: string, field?: string): void
 }
 
 function assertOptionCoherence(option: RouteOption, result: RouteSearchResponse): void {
+  const live = Boolean(result.dataSources);
   expect(typeof option.id).toBe("string");
   expect(option.id.length).toBeGreaterThan(0);
-  expect(VALID_TITLES.has(option.title)).toBe(true);
+  if (!live) expect(VALID_TITLES.has(option.title)).toBe(true);
+  expect(option.title.trim().length).toBeGreaterThan(0);
   expect(VALID_CATEGORIES.has(option.category)).toBe(true);
   expect(VALID_MACET.has(option.macetStatus)).toBe(true);
   expect(VALID_FARE_LEVELS.has(option.fareLevel)).toBe(true);
@@ -76,7 +78,7 @@ function assertOptionCoherence(option: RouteOption, result: RouteSearchResponse)
   expect(Number.isFinite(option.baselineDurationMin)).toBe(true);
   expect(option.baselineDurationMin).toBeGreaterThan(0);
   expect(Number.isFinite(option.estimatedFareIdr)).toBe(true);
-  expect(option.estimatedFareIdr).toBeGreaterThan(0);
+  expect(option.estimatedFareIdr).toBeGreaterThanOrEqual(0);
   expect(option.estimatedFareIdr % 500).toBe(0);
   expect(Number.isFinite(option.optimalScore)).toBe(true);
   expect(option.optimalScore).toBeGreaterThanOrEqual(0);
@@ -85,7 +87,7 @@ function assertOptionCoherence(option: RouteOption, result: RouteSearchResponse)
 
   expect(option.fareRangeIdr).toHaveLength(2);
   const [lo, hi] = option.fareRangeIdr;
-  expect(lo).toBeGreaterThan(0);
+  expect(lo).toBeGreaterThanOrEqual(0);
   expect(lo).toBeLessThanOrEqual(option.estimatedFareIdr);
   expect(hi).toBeGreaterThanOrEqual(option.estimatedFareIdr);
 
@@ -136,13 +138,14 @@ function assertOptionCoherence(option: RouteOption, result: RouteSearchResponse)
 }
 
 function assertResponseCoherence(result: RouteSearchResponse): void {
+  const live = Boolean(result.dataSources);
   expect(result.options.length).toBeGreaterThanOrEqual(5);
-  expect(result.options.length).toBeLessThanOrEqual(15);
+  expect(result.options.length).toBeLessThanOrEqual(live ? 64 : 15);
   expect(new Set(result.options.map((option) => option.id)).size).toBe(result.options.length);
 
   const roadKm = result.metrics.distanceKm;
   expect(roadKm).toBeGreaterThan(0);
-  expect(result.options.length).toBe(roadKm >= 7 ? 15 : 13);
+  if (!live) expect(result.options.length).toBe(roadKm >= 7 ? 15 : 13);
 
   const optimalOptions = result.options.filter((option) => option.isOptimal);
   expect(optimalOptions).toHaveLength(1);

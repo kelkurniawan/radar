@@ -23,6 +23,7 @@ import {
   vehicleVisibleFor,
   wazeJamCollection,
   type SoftLayerVisibility,
+  type SoftTransitLine,
 } from "@/lib/softmap/network";
 import {
   softIncidentBadgeHtml,
@@ -56,6 +57,12 @@ const INCIDENT_SEGMENT_COLORS: Record<MonitorSeverity, string> = {
 const SOURCE_BUS = "soft-bus";
 const SOURCE_RAIL = "soft-rail";
 const SOURCE_STATIONS = "soft-rail-stations";
+const SOURCE_SELECTED_LINE = "soft-selected-line";
+const SOURCE_SELECTED_STATIONS = "soft-selected-line-stations";
+const SELECTED_LINE_ACCENT = "#F26B3A";
+const SELECTED_LINE_INK = "#0B0F0D";
+const SELECTED_LINE_GLOW = "#FFB38A";
+const SELECTED_LINE_BONE = "#FFFDF9";
 
 type MapStatus = "loading" | "ready" | "failed";
 
@@ -92,6 +99,8 @@ export interface MonitorMapLibreProps {
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
   layers?: SoftLayerVisibility;
+  /** A fleet line picked from the Armada directory; drawn in a distinct selection colour and fitted. */
+  selectedLine?: SoftTransitLine | null;
   /** True when the TomTom incident feed is active; live flow tiles replace the heuristic corridors. */
   tomtomActive?: boolean;
   /** Ticking clock from the monitor; drives traffic colours without re-creating the map. */
@@ -136,6 +145,87 @@ function transitCollection(group: "bus" | "rail"): TransitCollection {
       },
     })),
   };
+}
+
+function selectedLineCollection(line: SoftTransitLine | null | undefined): TransitCollection {
+  if (!line || line.path.length < 2) return { type: "FeatureCollection", features: [] };
+  return {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { color: SELECTED_LINE_ACCENT, id: line.id, mode: line.mode },
+        geometry: {
+          type: "LineString",
+          coordinates: line.path.map((point) => [point.lng, point.lat]),
+        },
+      },
+    ],
+  };
+}
+
+function selectedLineStationCollection(line: SoftTransitLine | null | undefined): StationCollection {
+  if (!line || line.stations.length === 0) return { type: "FeatureCollection", features: [] };
+  return {
+    type: "FeatureCollection",
+    features: line.stations.map((station) => ({
+      type: "Feature",
+      properties: { color: SELECTED_LINE_ACCENT, name: station.name },
+      geometry: { type: "Point", coordinates: [station.lng, station.lat] },
+    })),
+  };
+}
+
+function paintVehicleBadgeVars(badge: HTMLElement, color: string, tint: string): void {
+  badge.style.setProperty("--rk-soft-bg", tint);
+  badge.style.setProperty("--rk-soft-accent", color);
+  badge.style.setProperty("--rk-soft-ring", color);
+  badge.style.setProperty("--rk-glyph-hole", tint);
+}
+
+function paintSelectedVehicleBadgeVars(badge: HTMLElement): void {
+  badge.style.setProperty("--rk-soft-bg", "#FFE3D2");
+  badge.style.setProperty("--rk-soft-accent", SELECTED_LINE_INK);
+  badge.style.setProperty("--rk-soft-ring", SELECTED_LINE_ACCENT);
+  badge.style.setProperty("--rk-glyph-hole", "#FFE3D2");
+}
+
+function setSelectedTransitData(
+  map: MapLibreMap,
+  line: SoftTransitLine | null | undefined,
+): void {
+  const lineSource = map.getSource(SOURCE_SELECTED_LINE) as GeoJSONSource | undefined;
+  const stationSource = map.getSource(SOURCE_SELECTED_STATIONS) as GeoJSONSource | undefined;
+  lineSource?.setData(selectedLineCollection(line));
+  stationSource?.setData(selectedLineStationCollection(line));
+  const visible = Boolean(line && line.path.length >= 2);
+  for (const id of [
+    "soft-selected-line-glow",
+    "soft-selected-line-casing",
+    "soft-selected-line-core",
+    "soft-selected-line-dash",
+    "soft-selected-line-stations",
+  ]) {
+    if (map.getLayer(id)) {
+      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+    }
+  }
+  const dimmed = visible;
+  if (map.getLayer("soft-bus-line")) {
+    map.setPaintProperty("soft-bus-line", "line-opacity", dimmed ? 0.3 : 0.95);
+  }
+  if (map.getLayer("soft-bus-casing")) {
+    map.setPaintProperty("soft-bus-casing", "line-opacity", dimmed ? 0.32 : 0.8);
+  }
+  if (map.getLayer("soft-rail-line")) {
+    map.setPaintProperty("soft-rail-line", "line-opacity", dimmed ? 0.38 : 0.95);
+  }
+  if (map.getLayer("soft-rail-casing")) {
+    map.setPaintProperty("soft-rail-casing", "line-opacity", dimmed ? 0.36 : 0.9);
+  }
+  if (map.getLayer("soft-rail-stations")) {
+    map.setPaintProperty("soft-rail-stations", "circle-opacity", dimmed ? 0.4 : 0.95);
+  }
 }
 
 function stationCollection(): StationCollection {
@@ -185,6 +275,7 @@ export function MonitorMapLibre({
   selectedVehicleId = null,
   onSelectVehicle,
   layers = DEFAULT_SOFT_LAYERS,
+  selectedLine = null,
   tomtomActive = false,
   clockMs,
 }: MonitorMapLibreProps) {
@@ -204,6 +295,7 @@ export function MonitorMapLibre({
   const itemsRef = useRef<MarkerItem[]>([]);
   const flownIncidentRef = useRef<string | null>(null);
   const flownVehicleRef = useRef<string | null>(null);
+  const flownLineRef = useRef<string | null>(null);
   const [status, setStatus] = useState<MapStatus>("loading");
   const [is3d, setIs3d] = useState(false);
   const [nowForTraffic, setNowForTraffic] = useState(() => clockMs ?? Date.now());
@@ -583,11 +675,8 @@ export function MonitorMapLibre({
           if (snapshot.color !== existing.lastColor || snapshot.tint !== existing.lastTint) {
             existing.lastColor = snapshot.color;
             existing.lastTint = snapshot.tint;
-            if (existing.badge) {
-              existing.badge.style.setProperty("--rk-soft-bg", snapshot.tint);
-              existing.badge.style.setProperty("--rk-soft-accent", snapshot.color);
-              existing.badge.style.setProperty("--rk-soft-ring", snapshot.color);
-              existing.badge.style.setProperty("--rk-glyph-hole", snapshot.tint);
+            if (existing.badge && snapshot.id !== selectedVehicleIdRef.current) {
+              paintVehicleBadgeVars(existing.badge, snapshot.color, snapshot.tint);
             }
           }
         } catch {
@@ -605,7 +694,7 @@ export function MonitorMapLibre({
       element.dataset.lineId = snapshot.lineId;
       element.dataset.group = snapshot.group;
       element.dataset.kind = snapshot.kind;
-      element.style.zIndex = selected ? "8" : "2";
+      element.style.zIndex = selected ? "12" : "2";
       element.style.position = "absolute";
       element.style.top = "0";
       element.style.left = "0";
@@ -618,6 +707,7 @@ export function MonitorMapLibre({
         .setLngLat([snapshot.lng, snapshot.lat])
         .addTo(map);
       const badge = element.querySelector<HTMLElement>(".rk-soft-badge");
+      if (badge && selected) paintSelectedVehicleBadgeVars(badge);
       vehiclesRef.current.set(snapshot.id, {
         marker,
         element,
@@ -671,15 +761,59 @@ export function MonitorMapLibre({
     };
   }, [status, syncVehicles]);
 
-  // Reflect vehicle selection on marker buttons.
+  // Reflect vehicle selection on marker buttons with a distinct coral ring and size boost.
   useEffect(() => {
     if (status !== "ready") return;
     for (const [id, entry] of vehiclesRef.current) {
       const selected = id === selectedVehicleId;
       entry.element.setAttribute("aria-pressed", selected ? "true" : "false");
-      entry.element.style.zIndex = selected ? "8" : "2";
+      entry.element.style.zIndex = selected ? "12" : "2";
+      if (entry.badge) {
+        if (selected) paintSelectedVehicleBadgeVars(entry.badge);
+        else paintVehicleBadgeVars(entry.badge, entry.lastColor, entry.lastTint);
+      }
     }
   }, [selectedVehicleId, status]);
+
+  // Redraw the highlighted line, its stations, and dim the base network so it stands out.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const map = mapRef.current;
+    if (!map) return;
+    setSelectedTransitData(map, selectedLine);
+  }, [selectedLine, status]);
+
+  // Fit the highlighted line into the visible map area, reserving room for the sheet/panel.
+  useEffect(() => {
+    if (status !== "ready") return undefined;
+    const map = mapRef.current;
+    const maplibre = maplibreRef.current;
+    if (!map || !maplibre) return undefined;
+    if (!selectedLine) {
+      flownLineRef.current = null;
+      return undefined;
+    }
+    if (flownLineRef.current === selectedLine.id) return undefined;
+    flownLineRef.current = selectedLine.id;
+    const bounds = new maplibre.LngLatBounds();
+    for (const point of selectedLine.path) bounds.extend([point.lng, point.lat]);
+    for (const station of selectedLine.stations) bounds.extend([station.lng, station.lat]);
+    if (bounds.isEmpty()) return undefined;
+    const desktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+    try {
+      map.fitBounds(bounds, {
+        padding: desktop
+          ? { top: 136, bottom: 48, left: 64, right: 456 }
+          : { top: 150, bottom: 128, left: 40, right: 64 },
+        maxZoom: 14.2,
+        duration: prefersReducedMotion() ? 0 : 800,
+        essential: true,
+      });
+    } catch {
+      // map may still be settling after load
+    }
+    return undefined;
+  }, [selectedLine, status]);
 
   useEffect(() => {
     if (!onSelectVehicle) return undefined;
@@ -727,11 +861,15 @@ export function MonitorMapLibre({
     const snapshot = getVehicleSnapshotById(selectedVehicleId, Date.now());
     const map = mapRef.current;
     if (!snapshot || !map) return undefined;
+    const desktop = typeof window !== "undefined" && window.innerWidth >= 1024;
     try {
       map.easeTo({
         center: [snapshot.lng, snapshot.lat],
-        zoom: Math.max(map.getZoom(), 12),
-        duration: prefersReducedMotion() ? 0 : 650,
+        zoom: Math.max(map.getZoom(), 14.2),
+        padding: desktop
+          ? { top: 0, bottom: 0, left: 0, right: 424 }
+          : { top: 0, bottom: 96, left: 0, right: 0 },
+        duration: prefersReducedMotion() ? 0 : 700,
         essential: true,
       });
     } catch {
@@ -765,6 +903,7 @@ export function MonitorMapLibre({
         layers={layers}
         selectedVehicleId={selectedVehicleId}
         onSelectVehicle={onSelectVehicle}
+        selectedLine={selectedLine}
       />
     );
   }
@@ -911,6 +1050,18 @@ function installSoftLayers(
   if (!map.getSource(SOURCE_STATIONS)) {
     map.addSource(SOURCE_STATIONS, { type: "geojson", data: stationCollection() });
   }
+  if (!map.getSource(SOURCE_SELECTED_LINE)) {
+    map.addSource(SOURCE_SELECTED_LINE, {
+      type: "geojson",
+      data: selectedLineCollection(null),
+    });
+  }
+  if (!map.getSource(SOURCE_SELECTED_STATIONS)) {
+    map.addSource(SOURCE_SELECTED_STATIONS, {
+      type: "geojson",
+      data: selectedLineStationCollection(null),
+    });
+  }
 
   const addLayer = (layer: Parameters<MapLibreMap["addLayer"]>[0]) => {
     if (map.getLayer(layer.id)) return;
@@ -1039,6 +1190,65 @@ function installSoftLayers(
       "circle-stroke-color": "#FFFDF9",
       "circle-stroke-width": 1.4,
       "circle-opacity": 0.95,
+    },
+  });
+  addLayer({
+    id: "soft-selected-line-glow",
+    type: "line",
+    source: SOURCE_SELECTED_LINE,
+    layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": SELECTED_LINE_GLOW,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 20, 16, 30],
+      "line-opacity": 0.55,
+      "line-blur": 3,
+    },
+  });
+  addLayer({
+    id: "soft-selected-line-casing",
+    type: "line",
+    source: SOURCE_SELECTED_LINE,
+    layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": SELECTED_LINE_INK,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 6.6, 12, 10.4, 16, 15],
+      "line-opacity": 0.94,
+    },
+  });
+  addLayer({
+    id: "soft-selected-line-core",
+    type: "line",
+    source: SOURCE_SELECTED_LINE,
+    layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": SELECTED_LINE_ACCENT,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.8, 12, 6.4, 16, 9.4],
+      "line-opacity": 1,
+    },
+  });
+  addLayer({
+    id: "soft-selected-line-dash",
+    type: "line",
+    source: SOURCE_SELECTED_LINE,
+    layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+    paint: {
+      "line-color": SELECTED_LINE_BONE,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.1, 12, 1.6, 16, 2.2],
+      "line-dasharray": [0.9, 2.4],
+      "line-opacity": 0.95,
+    },
+  });
+  addLayer({
+    id: "soft-selected-line-stations",
+    type: "circle",
+    source: SOURCE_SELECTED_STATIONS,
+    layout: { visibility: "none" },
+    paint: {
+      "circle-color": SELECTED_LINE_BONE,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3.4, 13, 5.2, 16, 7.2],
+      "circle-stroke-color": SELECTED_LINE_ACCENT,
+      "circle-stroke-width": 2.2,
+      "circle-opacity": 1,
     },
   });
 

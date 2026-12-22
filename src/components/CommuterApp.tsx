@@ -55,7 +55,11 @@ function isResolvable(origin: FieldState, destination: FieldState): boolean {
 }
 
 function isLivePlace(location: CommuterLocation): boolean {
-  return location.source === "osm" || location.id.startsWith("geo:");
+  return (
+    location.source === "osm" ||
+    location.source === "tomtom" ||
+    location.id.startsWith("geo:")
+  );
 }
 
 function toPlaceInput(location: CommuterLocation): RoutePlaceInput {
@@ -64,6 +68,7 @@ function toPlaceInput(location: CommuterLocation): RoutePlaceInput {
     name: location.name,
     area: location.area,
     region: location.region,
+    province: location.province,
     category: location.category,
     lat: location.lat,
     lng: location.lng,

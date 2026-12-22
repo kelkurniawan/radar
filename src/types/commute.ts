@@ -24,7 +24,7 @@ export interface IndonesianAddress {
   /** True when only the street was matched, not the exact house number that was typed. */
   approximate?: boolean;
   /** Which geocoder produced the structured fields. */
-  source: "nominatim" | "photon" | "curated" | "manual";
+  source: "nominatim" | "photon" | "tomtom" | "curated" | "manual";
   /** RT/RW typed by the user instead of read from OpenStreetMap. */
   rtRwSource?: "osm" | "manual";
 }
@@ -39,8 +39,10 @@ export interface CommuterLocation {
   lng: number;
   aliases: string[];
   description: string;
-  /** "curated" = RADAR dataset, "osm" = live OpenStreetMap geocoding. */
-  source?: "curated" | "osm";
+  /** Province name for live geocoded places outside the five Jabodetabek buckets. */
+  province?: string;
+  /** "curated" = RADAR dataset, "osm" = live OpenStreetMap geocoding, "tomtom" = TomTom Search. */
+  source?: "curated" | "osm" | "tomtom";
   /** Present for live geocoded places and for curated places the user annotated. */
   address?: IndonesianAddress;
 }
@@ -51,6 +53,7 @@ export interface RoutePlaceInput {
   name: string;
   area?: string;
   region?: string;
+  province?: string;
   category?: string;
   lat: number;
   lng: number;
@@ -211,7 +214,7 @@ export interface SearchMetrics {
 }
 
 export interface RouteDataSources {
-  geocoding: "curated" | "osm";
+  geocoding: "curated" | "osm" | "tomtom";
   routing: "osrm" | "valhalla" | "heuristic";
   transit: "gtfs" | "heuristic";
   /** True when at least the road route came from a live routing service. */

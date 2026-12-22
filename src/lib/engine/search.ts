@@ -64,6 +64,8 @@ export interface SearchContext {
   lastMileRoad?: RoadMetrics;
   krl?: TransitPlan;
   transjakarta?: TransitPlan;
+  /** Additional single-line itineraries across every Jabodetabek network. */
+  transitPlans?: TransitPlan[];
   dataSources?: RouteDataSources;
 }
 
@@ -233,8 +235,8 @@ function resolvePlace(idRaw: string | undefined, queryRaw: string | undefined, r
     const code = `${kind}_${role === "origin" ? "ORIGIN" : "DESTINATION"}`;
     const message =
       kind === "MISSING"
-        ? `Choose a ${role} in Jabodetabek to plan your trip.`
-        : `We couldn't find that ${role} in our Jabodetabek coverage. Try another area or landmark.`;
+        ? `Choose a ${role} in Indonesia to plan your trip.`
+        : `We couldn't find that ${role} in Indonesia. Try another area or landmark.`;
     return new RouteSearchError(code, message, role === "origin" ? "origin" : "destination");
   };
   if (idRaw === undefined && queryRaw === undefined) throw fail("MISSING");
@@ -612,6 +614,91 @@ function planBaseline(plan: TransitPlan): number {
 
 const calmestRank = (s: MacetStatus): number => (s === "low" ? 0 : s === "moderate" ? 1 : 2);
 
+function transitTitle(plan: TransitPlan): string {
+  switch (plan.network) {
+    case "MRT":
+      return `MRT ${plan.shortName}`;
+    case "KRL":
+      return "KRL " + plan.shortName;
+    default:
+      return `${plan.network} ${plan.shortName}`;
+  }
+}
+
+function transitAccommodation(plan: TransitPlan): string {
+  switch (plan.network) {
+    case "KRL":
+      return "Commuter rail";
+    case "MRT":
+      return "MRT subway";
+    case "LRT":
+      return "Light rail";
+    case "TransJakarta":
+      return "BRT bus";
+    case "Transjabodetabek":
+      return "Suburban bus";
+    case "Royaltrans":
+      return "Premium feeder bus";
+    case "JakLingko":
+      return "Feeder microtransit";
+    default:
+      return "Integration bus";
+  }
+}
+
+function transitFareReason(plan: TransitPlan): string {
+  switch (plan.network) {
+    case "TransJakarta":
+      return "TransJakarta charges a flat fare and is not surge-priced.";
+    case "Transjabodetabek":
+      return "Transjabodetabek charges a flat fare and is not surge-priced.";
+    case "Royaltrans":
+      return "Royaltrans charges a flat premium fare and is not surge-priced.";
+    case "JakLingko":
+      return "JakLingko microtransit is free of charge and is not surge-priced.";
+    case "Bus Integrasi":
+      return "Bus Integrasi charges a flat fare and is not surge-priced.";
+    default:
+      return `${plan.provider} fares follow the distance-based tariff and are not surge-priced.`;
+  }
+}
+
+function alternativeTransitOption(
+  plan: TransitPlan,
+  origin: CommuterLocation,
+  destination: CommuterLocation,
+  period: CommutePeriod,
+  peakWord: string,
+  carMult: number,
+): RouteOption {
+  const rail = plan.mode !== "bus";
+  const busStatus: MacetStatus =
+    period === "off-peak" ? "low" : plan.network === "TransJakarta" ? "moderate" : carMult >= 1.4 ? "high" : "moderate";
+  const status: MacetStatus = rail ? "low" : busStatus;
+  const macetReason = rail
+    ? "Rail avoids road congestion; only the first mile is affected."
+    : period === "off-peak"
+      ? "Off-peak roads around this route are moving normally."
+      : `${peakWord} peak may slow the road portion of this ${plan.network} route.`;
+  const unit = plan.mode === "bus" ? "halte" : "stasiun";
+  return assemble({
+    id: `transit-${plan.lineId}`,
+    title: transitTitle(plan),
+    category: "public-transit",
+    accommodation: transitAccommodation(plan),
+    provider: plan.provider,
+    providers: [plan.provider],
+    summary: `${plan.lineName} arah ${plan.headsign} · ${plan.stopCount} ${unit}.`,
+    legs: planLegs(plan, origin, destination),
+    baselineDurationMin: planBaseline(plan),
+    macetStatus: status,
+    macetReason,
+    fareLevel: "normal",
+    fareReason: transitFareReason(plan),
+    path: plan.path,
+  });
+}
+
 /**
  * Offline route engine. Kept synchronous and dependency-free so tests and the
  * deterministic fallback never touch the network.
@@ -733,8 +820,10 @@ export function searchRoutesWithContext(
     );
   }
 
-  const krlPlan = context.krl;
-  const busPlan = context.transjakarta;
+  const extraPlans = context.transitPlans ?? [];
+  const krlPlan = context.krl ?? extraPlans.find((plan) => plan.network === "KRL");
+  const busPlan =
+    context.transjakarta ?? extraPlans.find((plan) => plan.network === "TransJakarta");
   const [oh, dh] = pickHubs(origin, destination);
   const accO = accessLeg(origin.name, oh, origin);
   const accD = accessLeg(destination.name, dh, destination);
@@ -856,6 +945,17 @@ export function searchRoutesWithContext(
           path: corridorPath(origin, destination),
         }),
   );
+
+  const coveredLineIds = new Set<string>();
+  if (krlPlan) coveredLineIds.add(krlPlan.lineId);
+  if (busPlan) coveredLineIds.add(busPlan.lineId);
+  for (const plan of extraPlans) {
+    if (coveredLineIds.has(plan.lineId)) continue;
+    coveredLineIds.add(plan.lineId);
+    options.push(
+      alternativeTransitOption(plan, origin, destination, period, peakWord, carMult),
+    );
+  }
 
   if (longTrip) {
     const board = krlPlan

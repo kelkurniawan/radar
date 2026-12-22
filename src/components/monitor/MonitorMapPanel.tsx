@@ -7,6 +7,7 @@ import {
   DEFAULT_SOFT_LAYERS,
   getVehicleSnapshotById,
   type SoftLayerVisibility,
+  type SoftTransitLine,
 } from "@/lib/softmap/network";
 import { SoftIncidentIcon, SoftVehicleIcon } from "@/components/softmap/icons";
 import { wazeNavigateUrl } from "@/components/map/MapOverlays";
@@ -45,6 +46,8 @@ export interface MonitorMapPanelProps {
   nowMs: number;
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
+  selectedLine?: SoftTransitLine | null;
+  onSelectLine?: (line: SoftTransitLine | null) => void;
   layers?: SoftLayerVisibility;
   onToggleLayer?: (key: keyof SoftLayerVisibility) => void;
   tomtomActive?: boolean;
@@ -59,6 +62,8 @@ export function MonitorMapPanel({
   nowMs,
   selectedVehicleId = null,
   onSelectVehicle,
+  selectedLine = null,
+  onSelectLine,
   layers = DEFAULT_SOFT_LAYERS,
   onToggleLayer,
   tomtomActive = false,
@@ -151,6 +156,7 @@ export function MonitorMapPanel({
                 layers={layers}
                 selectedVehicleId={selectedVehicleId}
                 onSelectVehicle={onSelectVehicle}
+                selectedLine={selectedLine}
                 clockMs={nowMs}
               />
             }
@@ -175,6 +181,7 @@ export function MonitorMapPanel({
                 layers={layers}
                 selectedVehicleId={selectedVehicleId}
                 onSelectVehicle={onSelectVehicle}
+                selectedLine={selectedLine}
                 clockMs={nowMs}
               />
             }
@@ -187,6 +194,7 @@ export function MonitorMapPanel({
               selectedVehicleId={selectedVehicleId}
               onSelectVehicle={onSelectVehicle}
               layers={layers}
+              selectedLine={selectedLine}
               tomtomActive={tomtomActive}
               clockMs={nowMs}
             />
@@ -289,6 +297,52 @@ export function MonitorMapPanel({
               <p className="mt-1 text-[10px] font-medium text-muted">
                 Posisi diperkirakan dari jadwal GTFS · bukan GPS resmi
               </p>
+            </div>
+          </div>
+        ) : null}
+
+        {!selected && !selectedVehicle && selectedLine ? (
+          <div
+            data-testid="soft-line-detail"
+            data-id={selectedLine.id}
+            className="absolute bottom-[calc(var(--rk-map-bottom-inset)+12px)] left-3 right-[calc(var(--rk-panel-space)+12px)] z-30 max-w-[420px]"
+          >
+            <div className="rounded-[18px] border border-coral/50 bg-card px-3 py-2.5 shadow-panel sm:px-3.5 sm:py-3">
+              <div className="flex items-start gap-2.5">
+                <SoftVehicleIcon
+                  kind={selectedLine.kind}
+                  color={selectedLine.color}
+                  tint={selectedLine.tint}
+                  size={38}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-coral px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink">
+                      Jalur dipilih
+                    </span>
+                    <span className="rounded-full border border-line bg-sand px-2 py-0.5 text-[10.5px] font-bold text-ink/80">
+                      {selectedLine.network}
+                    </span>
+                  </div>
+                  <p className="mt-1 truncate text-[13px] font-bold leading-snug text-ink">
+                    {selectedLine.shortName} · {selectedLine.name}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] font-medium text-ink/75">
+                    {selectedLine.stations.length > 0
+                      ? `${selectedLine.stations.length} stasiun atau halte · disorot di peta`
+                      : "Disorot di peta"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="soft-line-detail-close"
+                  aria-label="Tutup sorotan jalur"
+                  onClick={() => onSelectLine?.(null)}
+                  className="-mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-sand hover:text-ink"
+                >
+                  <X className="size-4" strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         ) : null}

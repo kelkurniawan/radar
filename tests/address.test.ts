@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addressFromNominatim,
   addressFromPhoton,
+  addressFromTomtom,
   formatAddress,
   hasAddressParts,
   parseIndonesianQuery,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/address/indonesian";
 import { searchPlacesRemote, matchesQuery } from "@/lib/server/geocode";
 import { searchNominatim } from "@/lib/server/nominatim";
+import { resetTomtomSearchStateForTests } from "@/lib/server/tomtomSearch";
 import type { IndonesianAddress } from "@/types/commute";
 
 function json(payload: unknown, status = 200): Response {
@@ -119,6 +121,7 @@ function photonFeature(
 interface StubOptions {
   photon?: (url: URL) => Response | Promise<Response>;
   nominatim?: (url: URL) => Response | Promise<Response>;
+  tomtom?: (url: URL) => Response | Promise<Response>;
   onCall?: (url: URL, init?: RequestInit) => void;
 }
 
@@ -134,6 +137,10 @@ function stubFetch(options: StubOptions): typeof fetch {
       if (!options.nominatim) throw new Error("nominatim offline");
       return options.nominatim(url);
     }
+    if (url.hostname === "api.tomtom.com") {
+      if (!options.tomtom) throw new Error("tomtom offline");
+      return options.tomtom(url);
+    }
     throw new Error(`Unexpected request: ${url}`);
   };
   return impl as typeof fetch;
@@ -147,6 +154,7 @@ function resetGeocoderState(): void {
   };
   delete globals.__radarGeocodeCache;
   delete globals.__radarNominatim;
+  resetTomtomSearchStateForTests();
 }
 
 describe("Indonesian query parsing", () => {
@@ -155,14 +163,14 @@ describe("Indonesian query parsing", () => {
       street: "Jalan Swadaya Dalam",
       houseNumber: "24",
       nominatimQuery: "Jalan Swadaya Dalam 24",
-      variants: ["Jl. Swadaya Dalam No. 24", "Jalan Swadaya Dalam", "Swadaya Dalam"],
+      variants: ["Jalan Swadaya Dalam 24", "Jalan Swadaya Dalam", "Swadaya Dalam"],
     });
 
     expect(parseIndonesianQuery("  jln   swadaya   dalam  no.24 ")).toEqual({
       street: "Jalan swadaya dalam",
       houseNumber: "24",
       nominatimQuery: "Jalan swadaya dalam 24",
-      variants: ["jln swadaya dalam no.24", "Jalan swadaya dalam", "swadaya dalam"],
+      variants: ["Jalan swadaya dalam 24", "Jalan swadaya dalam", "swadaya dalam"],
     });
 
     expect(parseIndonesianQuery("Jalan Swadaya Dalam Nomor 24A").houseNumber).toBe("24A");
@@ -303,6 +311,33 @@ describe("Photon address mapping", () => {
   });
 });
 
+describe("TomTom address mapping", () => {
+  it("maps TomTom address components into the Indonesian hierarchy", () => {
+    const address = addressFromTomtom(
+      {
+        streetName: "Jalan Teuku Umar",
+        streetNumber: "24",
+        municipalitySubdivision: "Gondangdia",
+        municipality: "Jakarta Pusat",
+        countrySubdivision: "DKI Jakarta",
+        postalCode: "10350",
+      },
+      "24",
+    );
+    expect(address).toEqual({
+      street: "Jalan Teuku Umar",
+      houseNumber: "24",
+      kelurahan: "Gondangdia",
+      kabupaten: "Jakarta Pusat",
+      provinsi: "DKI Jakarta",
+      postcode: "10350",
+      approximate: undefined,
+      source: "tomtom",
+    });
+    expect(addressFromTomtom({ streetName: "Jalan Gatot Subroto" }, "24").approximate).toBe(true);
+  });
+});
+
 describe("address formatting", () => {
   const full: IndonesianAddress = {
     street: "Jalan Teuku Umar",
@@ -351,7 +386,7 @@ describe("merged place search", () => {
       .filter((call) => call.url.hostname === "photon.komoot.io")
       .map((call) => call.url.searchParams.get("q"));
     expect(photonQueries).toEqual([
-      "Jl. Teuku Umar No. 24",
+      "Jalan Teuku Umar 24",
       "Jalan Teuku Umar",
       "Teuku Umar",
     ]);
@@ -362,14 +397,15 @@ describe("merged place search", () => {
     expect(nominatim?.url.searchParams.get("addressdetails")).toBe("1");
     expect(nominatim?.url.searchParams.get("namedetails")).toBe("1");
     expect(nominatim?.url.searchParams.get("countrycodes")).toBe("id");
-    expect(nominatim?.url.searchParams.get("bounded")).toBe("1");
-    expect(nominatim?.url.searchParams.get("viewbox")).toBe("106.15,-5.85,107.5,-7");
+    expect(nominatim?.url.searchParams.get("bounded")).toBe("0");
+    expect(nominatim?.url.searchParams.get("viewbox")).toBe("94.8,6.2,141.2,-11.2");
     const headers = new Headers(nominatim?.init?.headers);
     expect(headers.get("user-agent")).toContain("RADAR/1.0");
     expect(headers.get("accept-language")).toBe("id");
   });
 
-  it("merges both sources, drops duplicates within 120 m, and keeps Jabodetabek only", async () => {
+  it("merges live sources fast without Nominatim, dedupes, keeps Indonesia, and drops foreign hits", async () => {
+    let nominatimCalls = 0;
     const { results, degraded } = await searchPlacesRemote(
       "Cibubur Junction",
       8,
@@ -377,67 +413,57 @@ describe("merged place search", () => {
         photon: () =>
           json({
             features: [
-              // Same OSM object as the Nominatim hit below.
               photonFeature("Cibubur Junction", -6.3696045, 106.8941541, {
                 osm_id: 508303805,
                 osm_key: "shop",
                 osm_value: "mall",
                 street: "Jalan Jambore Raya",
                 housenumber: "1",
+                district: "Harjamukti",
+                city: "Depok",
+                state: "Jawa Barat",
               }),
               // Same name, ~14 m away.
               photonFeature("Cibubur Junction", -6.3696, 106.8942, { osm_id: 999 }),
               // Same name, ~2 km away.
               photonFeature("Cibubur Junction", -6.352, 106.8942, { osm_id: 998 }),
-              // Outside Jabodetabek.
-              photonFeature("Cibubur Junction Bandung", -6.9175, 107.6191, { osm_id: 997 }),
+              // Outside Jabodetabek but still in Indonesia (Bandung).
+              photonFeature("Cibubur Junction Bandung", -6.9175, 107.6191, {
+                osm_id: 997,
+                city: "Bandung",
+                state: "Jawa Barat",
+              }),
+              // Outside Indonesia (Kuala Lumpur).
+              photonFeature("Cibubur Junction KL", 3.139, 101.6869, {
+                osm_id: 996,
+                countrycode: "MY",
+              }),
             ],
           }),
-        nominatim: () =>
-          json([
-            {
-              ...TEUKU_UMAR_24,
-              osm_type: "way",
-              osm_id: 508303805,
-              lat: "-6.3696045",
-              lon: "106.8941541",
-              name: "Cibubur Junction",
-              category: "shop",
-              type: "mall",
-              display_name: "Cibubur Junction, 1, Jalan Jambore Raya, Harjamukti, Depok, Jawa Barat, 13720, Indonesia",
-              address: {
-                shop: "Cibubur Junction",
-                house_number: "1",
-                road: "Jalan Jambore Raya",
-                village: "Harjamukti",
-                city: "Depok",
-                state: "Jawa Barat",
-                postcode: "13720",
-              },
-            },
-            { ...CIBINONG, lat: "-6.9175", lon: "107.6191" },
-          ]),
+        nominatim: () => {
+          nominatimCalls += 1;
+          return json([]);
+        },
       }),
     );
 
     expect(degraded).toBe(false);
-    expect(results).toHaveLength(2);
+    expect(nominatimCalls).toBe(0);
+    expect(results).toHaveLength(3);
     expect(results.map((result) => result.name)).toEqual([
       "Cibubur Junction",
       "Cibubur Junction",
+      "Cibubur Junction Bandung",
     ]);
     expect(results.every((result) => result.source === "osm")).toBe(true);
-    // The Nominatim entry wins the duplicate and keeps the structured address.
     expect(results[0].address).toMatchObject({
-      source: "nominatim",
+      source: "photon",
       street: "Jalan Jambore Raya",
       houseNumber: "1",
-      kelurahan: "Harjamukti",
       kabupaten: "Depok",
-      provinsi: "Jawa Barat",
-      postcode: "13720",
     });
     expect(results[1].address?.source).toBe("photon");
+    expect(results[2].province).toBe("Jawa Barat");
   });
 
   it("marks a street-only hit as approximate when a house number was typed", async () => {
@@ -567,7 +593,7 @@ describe("merged place search", () => {
 
   it("is degraded only when neither source answers, and never throws", async () => {
     const nominatimOnly = await searchPlacesRemote(
-      "Menteng",
+      "Gatot Subroto",
       5,
       stubFetch({ nominatim: () => json([GATOT_SUBROTO]) }),
     );
@@ -603,7 +629,126 @@ describe("merged place search", () => {
     const second = await searchPlacesRemote("margonda", 5, fetchImpl);
 
     expect(second.results).toEqual(first.results);
-    expect(calls).toBe(2);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("TomTom place search", () => {
+  const previousKey = process.env.TOMTOM_API_KEY;
+
+  beforeEach(() => {
+    resetGeocoderState();
+    process.env.TOMTOM_API_KEY = "test-key";
+  });
+
+  it("queries Indonesia with Jabodetabek bias and maps cities and addresses", async () => {
+    const calls: URL[] = [];
+    const tomtomPayload = {
+      results: [
+        {
+          type: "Geography",
+          id: "city-bandung",
+          entityType: "Municipality",
+          position: { lat: -6.9175, lon: 107.6191 },
+          address: {
+            municipality: "Bandung",
+            countrySubdivision: "Jawa Barat",
+            countryCode: "ID",
+            freeformAddress: "Bandung, Jawa Barat, Indonesia",
+          },
+        },
+        {
+          type: "Point Address",
+          id: "addr-teuku",
+          position: { lat: -6.1907, lon: 106.8328 },
+          address: {
+            streetName: "Jalan Teuku Umar",
+            streetNumber: "24",
+            municipalitySubdivision: "Gondangdia",
+            municipality: "Jakarta Pusat",
+            countrySubdivision: "DKI Jakarta",
+            postalCode: "10350",
+            countryCode: "ID",
+            freeformAddress:
+              "Jalan Teuku Umar 24, Gondangdia, Jakarta Pusat, DKI Jakarta, 10350, Indonesia",
+          },
+        },
+      ],
+    };
+    const fetchImpl = stubFetch({
+      onCall: (url) => {
+        if (url.hostname === "api.tomtom.com") calls.push(url);
+      },
+      photon: () => json({ features: [] }),
+      tomtom: () => json(tomtomPayload),
+    });
+
+    const bandung = await searchPlacesRemote("Bandung", 5, fetchImpl);
+    expect(bandung.degraded).toBe(false);
+    expect(bandung.results[0]).toMatchObject({
+      id: "geo:ttcity-bandung",
+      name: "Bandung",
+      area: "Bandung",
+      province: "Jawa Barat",
+      source: "tomtom",
+      lat: -6.9175,
+      lng: 107.6191,
+    });
+    const tomtomCall = calls[0];
+    expect(tomtomCall.searchParams.get("countrySet")).toBe("ID");
+    expect(tomtomCall.searchParams.get("language")).toBe("id-ID");
+    expect(tomtomCall.searchParams.get("typeahead")).toBe("true");
+    expect(tomtomCall.searchParams.get("lat")).toBe("-6.3");
+    expect(tomtomCall.searchParams.get("lon")).toBe("106.85");
+    expect(tomtomCall.searchParams.get("key")).toBe("test-key");
+
+    const address = await searchPlacesRemote("Jl. Teuku Umar No. 24", 5, fetchImpl);
+    const house = address.results.find((result) => result.source === "tomtom");
+    expect(house).toMatchObject({
+      id: "geo:ttaddr-teuku",
+      name: "Jalan Teuku Umar 24",
+      province: "DKI Jakarta",
+    });
+    expect(house?.address).toMatchObject({
+      source: "tomtom",
+      street: "Jalan Teuku Umar",
+      houseNumber: "24",
+      kelurahan: "Gondangdia",
+      kabupaten: "Jakarta Pusat",
+      postcode: "10350",
+      approximate: undefined,
+    });
+  });
+
+  it("disables TomTom for a while on 403 and still answers through Photon", async () => {
+    let tomtomCalls = 0;
+    let index = 0;
+    const fetchImpl = stubFetch({
+      photon: (url) =>
+        json({
+          features: [
+            photonFeature(url.searchParams.get("q") ?? "Margonda", -6.376, 106.832 + index++ * 0.002),
+          ],
+        }),
+      tomtom: () => {
+        tomtomCalls += 1;
+        return json({ detailedError: { code: "Forbidden" } }, 403);
+      },
+    });
+
+    const first = await searchPlacesRemote("Margonda", 5, fetchImpl);
+    expect(first.degraded).toBe(false);
+    expect(first.results[0].source).toBe("osm");
+
+    const second = await searchPlacesRemote("Margonda Raya", 5, fetchImpl);
+    expect(second.degraded).toBe(false);
+    expect(second.results[0].source).toBe("osm");
+    expect(tomtomCalls).toBe(1);
+  });
+
+  afterEach(() => {
+    if (previousKey === undefined) delete process.env.TOMTOM_API_KEY;
+    else process.env.TOMTOM_API_KEY = previousKey;
   });
 });
 

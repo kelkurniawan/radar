@@ -1,5 +1,6 @@
 import type { LatLng, TravelMode } from "@/types/commute";
 import snapshotJson from "@/lib/transit/schedule-snapshot.json";
+import fleetJson from "@/lib/transit/schedule-fleet.json";
 
 /**
  * Public-transport trip planning on top of the real GTFS Schedule snapshot
@@ -53,8 +54,7 @@ interface CompiledPattern {
 }
 
 const snapshot = snapshotJson as unknown as RawSnapshot;
-
-const LINES_BY_ID = new Map(snapshot.lines.map((line) => [line.id, line] as const));
+const fleetSnapshot = fleetJson as unknown as RawSnapshot;
 
 function typicalDuration(pattern: RawPattern): number {
   const durations: number[] = [];
@@ -65,15 +65,52 @@ function typicalDuration(pattern: RawPattern): number {
   return Math.max(300, total / durations.length);
 }
 
-const COMPILED_PATTERNS: CompiledPattern[] = snapshot.patterns
-  .map((raw) => {
-    const line = LINES_BY_ID.get(raw.lineId);
-    if (!line) return null;
-    const stops: Stop[] = raw.stops.map(([name, lat, lng, frac]) => ({ name, lat, lng, frac }));
-    if (stops.length < 2) return null;
-    return { raw, line, stops, typicalDurationSec: typicalDuration(raw) };
-  })
-  .filter((pattern): pattern is CompiledPattern => pattern !== null);
+function compilePatterns(source: RawSnapshot): CompiledPattern[] {
+  const linesById = new Map(source.lines.map((line) => [line.id, line] as const));
+  return source.patterns
+    .map((raw) => {
+      const line = linesById.get(raw.lineId);
+      if (!line) return null;
+      const stops: Stop[] = raw.stops.map(([name, lat, lng, frac]) => ({ name, lat, lng, frac }));
+      if (stops.length < 2) return null;
+      return { raw, line, stops, typicalDurationSec: typicalDuration(raw) };
+    })
+    .filter((pattern): pattern is CompiledPattern => pattern !== null);
+}
+
+const COMPILED_PATTERNS: CompiledPattern[] = compilePatterns(snapshot);
+
+function reversePattern(pattern: CompiledPattern): CompiledPattern {
+  const stops = [...pattern.stops].reverse().map((stop) => ({ ...stop, frac: 1 - stop.frac }));
+  const raw: RawPattern = {
+    ...pattern.raw,
+    path: [...pattern.raw.path].reverse(),
+    stops: stops.map((stop) => [stop.name, stop.lat, stop.lng, stop.frac]),
+    headsign: pattern.stops[0]?.name ?? pattern.raw.headsign,
+    direction: pattern.raw.direction === "inbound" ? "outbound" : "inbound",
+  };
+  return { raw, line: pattern.line, stops, typicalDurationSec: pattern.typicalDurationSec };
+}
+
+/**
+ * The full GTFS fleet adds one opposite-direction pattern for every one-way
+ * line that only publishes a single pattern, so both travel directions work.
+ */
+const COMPILED_FLEET_PATTERNS: CompiledPattern[] = (() => {
+  const patterns = compilePatterns(fleetSnapshot);
+  const patternCountByLine = new Map<string, number>();
+  for (const pattern of patterns) {
+    patternCountByLine.set(pattern.line.id, (patternCountByLine.get(pattern.line.id) ?? 0) + 1);
+  }
+  const withReverses: CompiledPattern[] = [];
+  for (const pattern of patterns) {
+    withReverses.push(pattern);
+    if (patternCountByLine.get(pattern.line.id) === 1 && pattern.raw.loop === 0) {
+      withReverses.push(reversePattern(pattern));
+    }
+  }
+  return withReverses;
+})();
 
 const WALK_SPEED_KMH = 4.8;
 const WALK_DETOUR = 1.25;
@@ -81,6 +118,8 @@ const FEEDER_SPEED_KMH = 16;
 const FEEDER_DETOUR = 1.3;
 const FEEDER_PENALTY_MIN = 4;
 const WALK_MAX_KM = { rail: 1.5, bus: 1.2 } as const;
+/** Single-line GTFS plans only make sense when both endpoints are near the line's corridor. */
+const MAX_SINGLE_LINE_ACCESS_KM = 45;
 
 function haversineKm(a: LatLng, b: LatLng): number {
   const toRad = (deg: number): number => (deg * Math.PI) / 180;
@@ -454,10 +493,12 @@ export function planTransit(from: LatLng, to: LatLng, options: PlanOptions): Tra
 
     const boardIndex = nearestStopIndex(pattern.stops, from);
     if (boardIndex < 0) continue;
+    if (haversineKm(from, pattern.stops[boardIndex]) > MAX_SINGLE_LINE_ACCESS_KM) continue;
     let alightIndex = nearestStopIndex(pattern.stops, to);
     if (alightIndex === boardIndex) alightIndex = nearestStopIndex(pattern.stops, to, boardIndex);
     if (alightIndex < 0 || alightIndex === boardIndex) continue;
     if (alightIndex < boardIndex) continue;
+    if (haversineKm(to, pattern.stops[alightIndex]) > MAX_SINGLE_LINE_ACCESS_KM) continue;
 
     const plan = buildPlan(pattern, from, to, boardIndex, alightIndex, options.departure);
     if (
@@ -470,6 +511,89 @@ export function planTransit(from: LatLng, to: LatLng, options: PlanOptions): Tra
   }
 
   return best;
+}
+
+export interface PlanAlternativesOptions extends PlanOptions {
+  /** Cap how many lines each operator/network contributes to the list. */
+  maxPerNetwork?: number;
+}
+
+const ALTERNATIVE_ACCESS_KM = { rail: 4.5, bus: 3.5 } as const;
+const DEFAULT_MAX_PER_NETWORK = 6;
+
+/**
+ * Alternative single-line itineraries covering every Jabodetabek operator in
+ * the full fleet snapshot. One best plan is kept per line, sorted by total
+ * travel time, with a small per-operator cap so the list stays readable.
+ */
+export function planTransitAlternatives(
+  from: LatLng,
+  to: LatLng,
+  options: PlanAlternativesOptions,
+): TransitPlan[] {
+  const directKm = haversineKm(from, to);
+  const bestByLine = new Map<string, TransitPlan>();
+
+  for (const pattern of COMPILED_FLEET_PATTERNS) {
+    if (!matchesFilter(pattern.line, options)) continue;
+    const maxAccess = ALTERNATIVE_ACCESS_KM[pattern.line.mode === "bus" ? "bus" : "rail"];
+
+    let boardIndex = -1;
+    let boardKm = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < pattern.stops.length; index += 1) {
+      const distance = haversineKm(from, pattern.stops[index]);
+      if (distance < boardKm) {
+        boardKm = distance;
+        boardIndex = index;
+      }
+    }
+    if (boardIndex < 0 || boardKm > maxAccess) continue;
+
+    let alightIndex = -1;
+    let alightKm = Number.POSITIVE_INFINITY;
+    for (let index = boardIndex + 1; index < pattern.stops.length; index += 1) {
+      const distance = haversineKm(pattern.stops[index], to);
+      if (distance < alightKm) {
+        alightKm = distance;
+        alightIndex = index;
+      }
+    }
+    if (alightIndex < 0 || alightKm > maxAccess) continue;
+
+    let transitKm = 0;
+    for (let index = boardIndex; index < alightIndex; index += 1) {
+      transitKm += haversineKm(pattern.stops[index], pattern.stops[index + 1]);
+    }
+    if (transitKm > directKm * 3 + 8) continue;
+
+    const plan = buildPlan(pattern, from, to, boardIndex, alightIndex, options.departure);
+    const current = bestByLine.get(plan.lineId);
+    if (
+      !current ||
+      plan.totalDurationMin < current.totalDurationMin ||
+      (plan.totalDurationMin === current.totalDurationMin &&
+        plan.totalDistanceKm < current.totalDistanceKm)
+    ) {
+      bestByLine.set(plan.lineId, plan);
+    }
+  }
+
+  const ranked = [...bestByLine.values()].sort(
+    (a, b) =>
+      a.totalDurationMin - b.totalDurationMin ||
+      a.totalDistanceKm - b.totalDistanceKm ||
+      a.lineId.localeCompare(b.lineId),
+  );
+  const cap = options.maxPerNetwork ?? DEFAULT_MAX_PER_NETWORK;
+  const counts = new Map<string, number>();
+  const result: TransitPlan[] = [];
+  for (const plan of ranked) {
+    const used = counts.get(plan.network) ?? 0;
+    if (used >= cap) continue;
+    counts.set(plan.network, used + 1);
+    result.push(plan);
+  }
+  return result;
 }
 
 export const TRANSIT_PLAN_SOURCES = [

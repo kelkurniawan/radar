@@ -1,10 +1,12 @@
-import { JABODETABEK_BOUNDS, type NominatimAddressFields } from "@/lib/address/indonesian";
+import { INDONESIA_BOUNDS, type NominatimAddressFields } from "@/lib/address/indonesian";
 
 /**
- * Second live place source: the public Nominatim geocoder (keyless, fair-use).
+ * Fallback live place source: the public Nominatim geocoder (keyless, fair-use).
  * Its usage policy allows at most one request per second and requires an
  * identifying User-Agent, so outbound calls are serialized in-process, cached,
- * time-boxed, and never allowed to throw.
+ * time-boxed, and never allowed to throw. Queries are country-locked to
+ * Indonesia and soft-biased toward the archipelago, with Jabodetabek kept
+ * prominent through the shared parse/merge ranking.
  */
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
@@ -153,13 +155,13 @@ export async function searchNominatim(
   url.searchParams.set(
     "viewbox",
     [
-      JABODETABEK_BOUNDS.minLng,
-      JABODETABEK_BOUNDS.maxLat,
-      JABODETABEK_BOUNDS.maxLng,
-      JABODETABEK_BOUNDS.minLat,
+      INDONESIA_BOUNDS.minLng,
+      INDONESIA_BOUNDS.maxLat,
+      INDONESIA_BOUNDS.maxLng,
+      INDONESIA_BOUNDS.minLat,
     ].join(","),
   );
-  url.searchParams.set("bounded", "1");
+  url.searchParams.set("bounded", "0");
 
   try {
     const response = await throttle(() =>

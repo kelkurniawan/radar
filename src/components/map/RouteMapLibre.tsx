@@ -32,7 +32,7 @@ const LOAD_TIMEOUT_MS = 10000;
 const SOURCE_SHADOW = "route-shadow";
 const SOURCE_SELECTED = "route-selected";
 const SOURCE_JAMS = "waze-jams";
-const MAX_FIT_ZOOM = 15.5;
+const MAX_FIT_ZOOM = 16.5;
 const TRAFFIC_REFRESH_MS = 120_000;
 const TRAFFIC_ENDPOINT = "/api/traffic/waze";
 const BADGE_FRACTIONS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78];
@@ -215,14 +215,26 @@ function installRouteLayers(map: MapLibreMap): void {
     paint: { "line-color": "#000000", "line-width": 28, "line-opacity": 0.01 },
   });
   add({
+    id: "route-selected-glow",
+    type: "line",
+    source: SOURCE_SELECTED,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "#FFB38A",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 11, 12, 19, 16, 28],
+      "line-opacity": 0.5,
+      "line-blur": 3.5,
+    },
+  });
+  add({
     id: "route-selected-casing",
     type: "line",
     source: SOURCE_SELECTED,
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
-      "line-color": "#FFFDF9",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 6, 12, 9, 16, 13],
-      "line-opacity": 0.95,
+      "line-color": "#0B0F0D",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 6.4, 12, 10, 16, 14.5],
+      "line-opacity": 0.94,
     },
   });
   add({
@@ -232,8 +244,20 @@ function installRouteLayers(map: MapLibreMap): void {
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": "#F26B3A",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.4, 12, 5.2, 16, 7.6],
-      "line-opacity": 0.98,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.8, 12, 6, 16, 8.8],
+      "line-opacity": 1,
+    },
+  });
+  add({
+    id: "route-selected-dash",
+    type: "line",
+    source: SOURCE_SELECTED,
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "#FFFDF9",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1, 12, 1.4, 16, 2],
+      "line-opacity": 0.92,
+      "line-dasharray": [0.7, 2.2],
     },
   });
 }
@@ -531,6 +555,27 @@ export function RouteMapLibre({
     }
   }, [status, shadowCollection, selectedCollection, jamCollection]);
 
+  // Dim the unselected shadows when a route is selected so the coral line stands out.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const map = mapRef.current;
+    if (!map) return;
+    const selected = selectedId !== null;
+    try {
+      if (map.getLayer("route-shadow-glow")) {
+        map.setPaintProperty("route-shadow-glow", "line-opacity", selected ? 0.08 : 0.18);
+      }
+      if (map.getLayer("route-shadow-casing")) {
+        map.setPaintProperty("route-shadow-casing", "line-opacity", selected ? 0.55 : 0.9);
+      }
+      if (map.getLayer("route-shadow-core")) {
+        map.setPaintProperty("route-shadow-core", "line-opacity", selected ? 0.5 : 0.85);
+      }
+    } catch {
+      // style not ready or map tearing down
+    }
+  }, [status, selectedId]);
+
   // Keep the endpoint markers on the current places.
   useEffect(() => {
     if (status !== "ready") return;
@@ -548,7 +593,7 @@ export function RouteMapLibre({
     const map = mapRef.current;
     if (!map || !fitBounds) return;
     try {
-      map.fitBounds(fitBounds, { padding: fitPadding, duration: 600, maxZoom: MAX_FIT_ZOOM });
+      map.fitBounds(fitBounds, { padding: fitPadding, duration: 700, maxZoom: MAX_FIT_ZOOM });
     } catch {
       // map tearing down
     }

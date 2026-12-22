@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { ChevronDown, ChevronRight, MapPin, Search } from "lucide-react";
 import { computeFleetStates } from "@/lib/softmap/fleet";
 import {
   getVehicleSnapshots,
@@ -18,6 +18,8 @@ export interface VehicleProgressRailProps {
   layers: SoftLayerVisibility;
   selectedVehicleId: string | null;
   onSelectVehicle: (id: string | null) => void;
+  selectedLineId?: string | null;
+  onSelectLine?: (line: SoftTransitLine | null) => void;
 }
 
 const NETWORK_ORDER: readonly string[] = [
@@ -128,6 +130,8 @@ export function VehicleProgressRail({
   layers,
   selectedVehicleId,
   onSelectVehicle,
+  selectedLineId = null,
+  onSelectLine,
 }: VehicleProgressRailProps) {
   const vehicles = useMemo(
     () => getVehicleSnapshots(clockMs).filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
@@ -214,6 +218,31 @@ export function VehicleProgressRail({
       else next.add(lineId);
       return next;
     });
+  };
+
+  const openLine = (lineId: string) => {
+    setOpenLines((previous) => {
+      if (previous.has(lineId)) return previous;
+      const next = new Set(previous);
+      next.add(lineId);
+      return next;
+    });
+  };
+
+  const handleLineClick = (state: FleetLineState) => {
+    const line = state.line;
+    const wasSelected = line.id === selectedLineId;
+    onSelectLine?.(wasSelected ? null : line);
+    if (state.vehicleCount > 0) toggleLine(line.id);
+  };
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const first = fleetNetworks[0]?.lines[0];
+    if (!first) return;
+    onSelectLine?.(first.line);
+    if (first.vehicleCount > 0) openLine(first.line.id);
   };
 
   const railCount = groups.filter((group) => group.network === "KRL" || group.network === "MRT" || group.network === "LRT").length;
@@ -374,10 +403,19 @@ export function VehicleProgressRail({
             data-testid="soft-fleet-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Cari koridor, jalur, atau operator"
             className="min-w-0 flex-1 bg-transparent text-[12.5px] font-medium text-ink outline-none placeholder:text-muted"
           />
+          {searching ? (
+            <span className="hidden shrink-0 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-muted sm:inline">
+              Enter untuk lihat di peta
+            </span>
+          ) : null}
         </label>
+        <p className="mt-1.5 px-1 text-[10.5px] font-medium text-muted">
+          Ketuk jalur mana pun untuk menyorot dan memperbesar jalurnya di peta.
+        </p>
 
         {fleetFailed ? (
           <div
@@ -459,6 +497,7 @@ export function VehicleProgressRail({
                         const { line } = state;
                         const active = state.vehicleCount > 0;
                         const lineOpen = active && openLines.has(line.id);
+                        const lineSelected = line.id === selectedLineId;
                         const status = active
                           ? `${state.vehicleCount} armada aktif`
                           : state.nextDepartureAt
@@ -477,7 +516,7 @@ export function VehicleProgressRail({
                                 {lineSubtitle(line)}
                               </span>
                               <span
-                                className={`mt-0.5 flex items-center gap-1 text-[10px] font-medium ${
+                                className={`mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-medium ${
                                   active ? "text-forest" : "text-muted"
                                 }`}
                               >
@@ -486,6 +525,15 @@ export function VehicleProgressRail({
                                   className={`size-1.5 shrink-0 rounded-full ${active ? "bg-forest" : "bg-line"}`}
                                 />
                                 {status}
+                                {lineSelected ? (
+                                  <span
+                                    data-testid="soft-fleet-line-selected"
+                                    className="inline-flex items-center gap-0.5 rounded-full bg-coral/25 px-1.5 py-px text-[9px] font-bold text-[#8a2c0d]"
+                                  >
+                                    <MapPin className="size-2.5" strokeWidth={2.8} aria-hidden="true" />
+                                    Di peta
+                                  </span>
+                                ) : null}
                               </span>
                             </span>
                             {active ? (
@@ -498,23 +546,29 @@ export function VehicleProgressRail({
                           </>
                         );
                         return (
-                          <li key={line.id} data-testid="soft-fleet-line" data-active={active}>
-                            {active ? (
-                              <button
-                                type="button"
-                                aria-expanded={lineOpen}
-                                aria-controls={`fleet-line-${line.id}`}
-                                aria-label={`${line.name}, ${status}`}
-                                onClick={() => toggleLine(line.id)}
-                                className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-150 hover:bg-sand/60"
-                              >
-                                {rowBody}
-                              </button>
-                            ) : (
-                              <div className="flex min-h-[44px] items-center gap-2 px-3 py-2">
-                                {rowBody}
-                              </div>
-                            )}
+                          <li
+                            key={line.id}
+                            data-testid="soft-fleet-line"
+                            data-active={active}
+                            data-selected={lineSelected}
+                          >
+                            <button
+                              type="button"
+                              data-testid="soft-fleet-line-button"
+                              aria-pressed={lineSelected}
+                              aria-expanded={active ? lineOpen : undefined}
+                              aria-controls={active ? `fleet-line-${line.id}` : undefined}
+                              aria-label={`Tandai ${line.name} di peta, ${status}`}
+                              onClick={() => handleLineClick(state)}
+                              className={[
+                                "flex min-h-[46px] w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-150",
+                                lineSelected
+                                  ? "bg-[#FFF1E8] shadow-[inset_3px_0_0_#F26B3A]"
+                                  : "hover:bg-sand/60",
+                              ].join(" ")}
+                            >
+                              {rowBody}
+                            </button>
 
                             {lineOpen ? (
                               <ul

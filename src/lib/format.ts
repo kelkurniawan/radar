@@ -1,5 +1,6 @@
 export function formatRupiah(value: number): string {
   const rounded = Math.round(value / 500) * 500;
+  if (rounded <= 0) return "Gratis";
   return `Rp ${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(rounded)}`;
 }
 

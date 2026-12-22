@@ -15,8 +15,9 @@ import type { CommuterLocation } from "@/types/commute";
 
 const MAX_MATCHES = 7;
 const MAX_REMOTE = 10;
-const REMOTE_DEBOUNCE_MS = 320;
+const REMOTE_DEBOUNCE_MS = 220;
 const MIN_REMOTE_QUERY = 2;
+const REMOTE_CACHE_MAX = 60;
 
 interface LocationComboboxProps {
   /** Stable prefix for DOM ids, e.g. "origin" → input id "origin-input". */
@@ -46,6 +47,7 @@ interface RemoteSearchState {
   results: CommuterLocation[];
   isSearching: boolean;
   degraded: boolean;
+  attribution: string;
 }
 
 const IDLE_REMOTE: RemoteSearchState = {
@@ -53,7 +55,14 @@ const IDLE_REMOTE: RemoteSearchState = {
   results: [],
   isSearching: false,
   degraded: false,
+  attribution: "",
 };
+
+interface CachedRemoteLookup {
+  results: CommuterLocation[];
+  degraded: boolean;
+  attribution: string;
+}
 
 function normalizeText(input: string): string {
   return input
@@ -107,7 +116,11 @@ function matchLocations(index: readonly IndexedLocation[], rawQuery: string): Co
 }
 
 function isRemoteLocation(location: CommuterLocation): boolean {
-  return location.source === "osm" || location.id.startsWith("geo:");
+  return (
+    location.source === "osm" ||
+    location.source === "tomtom" ||
+    location.id.startsWith("geo:")
+  );
 }
 
 /** The OSM alternative name the user actually typed, when the place is listed under another name. */
@@ -144,6 +157,7 @@ export function LocationCombobox({
   const [remote, setRemote] = useState<RemoteSearchState>(IDLE_REMOTE);
   const inputRef = useRef<HTMLInputElement>(null);
   const skipQueryRef = useRef<string | null>(null);
+  const remoteCacheRef = useRef<Map<string, CachedRemoteLookup>>(new Map());
 
   const inputId = `${id}-input`;
   const labelId = `${id}-label`;
@@ -165,7 +179,7 @@ export function LocationCombobox({
 
   const curatedMatches = useMemo(() => matchLocations(index, value), [index, value]);
 
-  // Live OpenStreetMap lookup for anything the curated dataset does not cover.
+  // Live lookup across Indonesia (TomTom when enabled, OpenStreetMap fallback).
   useEffect(() => {
     const query = value.trim();
     if (query.length < MIN_REMOTE_QUERY || query === skipQueryRef.current) {
@@ -173,8 +187,21 @@ export function LocationCombobox({
       return;
     }
 
+    const cacheKey = normalizeText(query);
+    const cached = remoteCacheRef.current.get(cacheKey);
+    if (cached) {
+      setRemote({
+        query,
+        results: cached.results,
+        isSearching: false,
+        degraded: cached.degraded,
+        attribution: cached.attribution,
+      });
+      return;
+    }
+
     const controller = new AbortController();
-    setRemote({ query, results: [], isSearching: true, degraded: false });
+    setRemote({ query, results: [], isSearching: true, degraded: false, attribution: "" });
 
     const timer = setTimeout(async () => {
       try {
@@ -186,18 +213,32 @@ export function LocationCombobox({
         const payload = (await response.json()) as {
           results?: CommuterLocation[];
           degraded?: boolean;
+          attribution?: string;
         };
         if (controller.signal.aborted) return;
+        const results = Array.isArray(payload.results) ? payload.results : [];
+        const attribution = typeof payload.attribution === "string" ? payload.attribution : "";
+        const store = remoteCacheRef.current;
+        if (store.size >= REMOTE_CACHE_MAX) {
+          const oldest = store.keys().next();
+          if (!oldest.done) store.delete(oldest.value);
+        }
+        store.set(cacheKey, {
+          results,
+          degraded: payload.degraded === true,
+          attribution,
+        });
         setRemote({
           query,
-          results: Array.isArray(payload.results) ? payload.results : [],
+          results,
           isSearching: false,
           degraded: payload.degraded === true,
+          attribution,
         });
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setRemote({ query, results: [], isSearching: false, degraded: true });
+        setRemote({ query, results: [], isSearching: false, degraded: true, attribution: "" });
       }
     }, REMOTE_DEBOUNCE_MS);
 
@@ -389,7 +430,7 @@ export function LocationCombobox({
                 {remote.isSearching ? (
                   <span className="flex items-center justify-center gap-2 text-[13px] font-bold text-ink/85">
                     <LoaderCircle className="size-4 animate-spin text-moss" strokeWidth={2.4} aria-hidden="true" />
-                    Mencari di OpenStreetMap…
+                    Mencari di seluruh Indonesia…
                   </span>
                 ) : (
                   <>
@@ -399,7 +440,7 @@ export function LocationCombobox({
                     <span className="mt-1 block text-[12px] leading-relaxed text-muted">
                       {remote.degraded
                         ? "Pencarian live sedang tidak tersedia. Coba nama stasiun atau kawasan lain."
-                        : "Coba nama stasiun, kawasan, atau daerah lain di Jabodetabek."}
+                        : "Coba nama stasiun, kawasan, jalan, atau daerah lain di Indonesia."}
                     </span>
                   </>
                 )}
@@ -442,12 +483,14 @@ export function LocationCombobox({
                         </span>
                         {isRemote ? (
                           <span className="shrink-0 rounded-full border border-moss/30 bg-mint/60 px-1.5 py-px font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-forest">
-                            OSM
+                            {location.source === "tomtom" ? "TomTom" : "OSM"}
                           </span>
                         ) : null}
                       </span>
                       <span className="mt-0.5 block break-words text-[12px] leading-snug text-muted">
-                        {location.area} · {location.region}
+                        {[location.area, location.province ?? location.region]
+                          .filter((part, partIndex, all) => part && all.indexOf(part) === partIndex)
+                          .join(" · ")}
                       </span>
                       {addressLine ? (
                         <span className="mt-0.5 block break-words text-[11.5px] leading-snug text-muted">
@@ -461,7 +504,7 @@ export function LocationCombobox({
                       ) : null}
                       {address?.approximate ? (
                         <span className="mt-0.5 block break-words text-[11px] font-medium leading-snug text-coral">
-                          Nomor rumah tidak ditemukan di OSM — titik di jalan
+                          Nomor rumah tidak ditemukan — titik di jalan
                         </span>
                       ) : null}
                     </span>
@@ -484,8 +527,15 @@ export function LocationCombobox({
             <span className="rk-eyebrow truncate text-[9px] text-muted">
               ↑↓ pilih · Enter masukkan · Esc tutup
             </span>
-            <span className="rk-eyebrow shrink-0 text-[9px] text-muted">
-              {remote.degraded ? "Kurasi RADAR" : "© OpenStreetMap"}
+            <span
+              className="rk-eyebrow shrink-0 text-[9px] text-muted"
+              title={remote.attribution || undefined}
+            >
+              {remote.degraded
+                ? "Kurasi RADAR"
+                : remote.attribution.includes("TomTom")
+                  ? "© TomTom"
+                  : "© OpenStreetMap"}
             </span>
           </div>
         </div>

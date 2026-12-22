@@ -387,14 +387,33 @@
 }
 
 .rk-soft-vehicle[aria-pressed="true"] {
-  transform: scale(1.16);
-  z-index: 6;
+  transform: scale(1.26);
+  z-index: 12;
+}
+
+.rk-soft-vehicle[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 9999px;
+  background: rgba(242, 107, 58, 0.32);
+  animation: rk-soft-pulse 2s ease-out infinite;
 }
 
 .rk-soft-vehicle[aria-pressed="true"] .rk-soft-badge {
+  --rk-soft-size: 32px;
+  border-color: #f26b3a;
   box-shadow:
-    0 0 0 4px rgba(21, 63, 53, 0.18),
-    0 8px 16px -8px rgba(18, 33, 27, 0.55);
+    0 0 0 3px #f26b3a,
+    0 0 0 7px rgba(242, 107, 58, 0.24),
+    0 10px 20px -8px rgba(18, 33, 27, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-soft-vehicle[aria-pressed="true"]::before {
+    animation: none;
+  }
 }
 
 .rk-soft-vehicle:focus-visible {

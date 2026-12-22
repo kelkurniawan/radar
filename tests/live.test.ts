@@ -9,11 +9,13 @@ import {
 } from "@/lib/server/roadRouting";
 import {
   geocodeQuery,
+  inIndonesia,
   inJabodetabek,
   locationFromPlaceInput,
   matchesQuery,
   searchPlacesRemote,
 } from "@/lib/server/geocode";
+import { resetTomtomSearchStateForTests } from "@/lib/server/tomtomSearch";
 import type { RouteSearchRequest, RouteSearchResponse } from "@/types/commute";
 
 const NOW = new Date("2026-12-15T02:00:00Z");
@@ -124,14 +126,14 @@ function assertCoherent(result: RouteSearchResponse): void {
   const ids = new Set(result.options.map((option) => option.id));
   expect(ids.size).toBe(result.options.length);
   expect(result.options.length).toBeGreaterThanOrEqual(5);
-  expect(result.options.length).toBeLessThanOrEqual(15);
+  expect(result.options.length).toBeLessThanOrEqual(64);
 
   const optimal = result.options.filter((option) => option.isOptimal);
   expect(optimal).toHaveLength(1);
   expect(result.options[0].id).toBe(optimal[0].id);
 
   for (const option of result.options) {
-    expect(option.estimatedFareIdr).toBeGreaterThan(0);
+    expect(option.estimatedFareIdr).toBeGreaterThanOrEqual(0);
     expect(option.estimatedFareIdr % 500).toBe(0);
     expect(option.legs.length).toBeGreaterThan(0);
     const legFare = option.legs.reduce((sum, leg) => sum + leg.fareIdr, 0);
@@ -193,8 +195,9 @@ describe("live route search", () => {
     expect(result.dataSources).toMatchObject({ geocoding: "osm", routing: "osrm", live: true });
     expect(result.disclaimer.toLowerCase()).toContain("estimate");
 
-    // 12.4 km of real road -> the full fifteen-option set including combined trips.
-    expect(result.options).toHaveLength(15);
+    // 12.4 km of real road -> the full set including combined trips and transit alternatives.
+    expect(result.options.length).toBeGreaterThanOrEqual(15);
+    expect(result.options.length).toBeLessThanOrEqual(64);
     expect(result.options.some((option) => option.distanceKm === 12.4)).toBe(true);
 
     const ride = result.options.find((option) => option.category === "ride-hailing");
@@ -279,7 +282,7 @@ describe("live route search", () => {
     assertCoherent(result);
   });
 
-  it("rejects malformed place input and places outside Jabodetabek", async () => {
+  it("rejects malformed place input and places outside Indonesia", async () => {
     const fetchImpl = stubFetch({ osrm: (url) => json(osrmPayload(url, 9000, 1200)) });
 
     await expectSearchError(
@@ -293,12 +296,20 @@ describe("live route search", () => {
 
     await expectSearchError(
       searchRoutesLive(
-        { originPlace: { name: "Bandung", lat: -6.9175, lng: 107.6191 }, destinationId: "sudirman" },
+        { originPlace: { name: "Tokyo", lat: 35.6762, lng: 139.6503 }, destinationId: "sudirman" },
         { now: NOW, fetchImpl },
       ),
       "UNKNOWN_ORIGIN",
       "origin",
     );
+
+    const bandung = await searchRoutesLive(
+      { originPlace: { name: "Bandung", lat: -6.9175, lng: 107.6191 }, destinationId: "sudirman" },
+      { now: NOW, fetchImpl },
+    );
+    expect(bandung.origin.name).toBe("Bandung");
+    expect(bandung.origin.source).toBe("osm");
+    assertCoherent(bandung);
   });
 
   it("never geocodes an unknown id and reports an unmatched query", async () => {
@@ -325,7 +336,12 @@ describe("live route search", () => {
 });
 
 describe("place search", () => {
-  it("keeps only Jabodetabek hits, dedupes, and flags a degraded geocoder", async () => {
+  beforeEach(() => {
+    resetTomtomSearchStateForTests();
+    delete process.env.TOMTOM_API_KEY;
+  });
+
+  it("keeps Indonesian hits, drops foreign ones, dedupes, and flags a degraded geocoder", async () => {
     const ok = await searchPlacesRemote(
       "Cibubur Junction",
       5,
@@ -336,15 +352,17 @@ describe("place search", () => {
               photonFeature("Cibubur Junction", -6.3752, 106.8987),
               photonFeature("Cibubur Junction", -6.3753, 106.8988),
               photonFeature("Cibubur Junction Bandung", -6.9175, 107.6191),
+              photonFeature("Cibubur Junction KL", 3.139, 101.6869, { countrycode: "MY" }),
             ],
           }),
       }),
     );
 
     expect(ok.degraded).toBe(false);
-    expect(ok.results).toHaveLength(1);
+    expect(ok.results).toHaveLength(2);
     expect(ok.results[0].source).toBe("osm");
     expect(ok.results[0].id.startsWith("geo:")).toBe(true);
+    expect(ok.results.map((location) => location.name)).toContain("Cibubur Junction Bandung");
 
     const offline = await searchPlacesRemote("Cibubur Junction Offline", 5, stubFetch({}));
     expect(offline.degraded).toBe(true);
@@ -374,10 +392,29 @@ describe("place search", () => {
   it("validates coordinates and query matching", () => {
     expect(inJabodetabek(-6.2, 106.85)).toBe(true);
     expect(inJabodetabek(-6.9175, 107.6191)).toBe(false);
+    expect(inIndonesia(-6.2, 106.85)).toBe(true);
+    expect(inIndonesia(-6.9175, 107.6191)).toBe(true);
+    expect(inIndonesia(-7.25, 112.75)).toBe(true);
+    expect(inIndonesia(35.6762, 139.6503)).toBe(false);
     expect(locationFromPlaceInput({ name: "Pondok Gede", lat: -6.2825, lng: 106.9125 })?.source).toBe(
       "osm",
     );
-    expect(locationFromPlaceInput({ name: "Bandung", lat: -6.9175, lng: 107.6191 })).toBeNull();
+    expect(locationFromPlaceInput({ name: "Bandung", lat: -6.9175, lng: 107.6191 })?.source).toBe(
+      "osm",
+    );
+    expect(
+      locationFromPlaceInput({ name: "Tokyo", lat: 35.6762, lng: 139.6503 }),
+    ).toBeNull();
+    expect(
+      locationFromPlaceInput({
+        id: "geo:ttcity",
+        name: "Bandung",
+        area: "Bandung",
+        province: "Jawa Barat",
+        lat: -6.9175,
+        lng: 107.6191,
+      }),
+    ).toMatchObject({ source: "tomtom", area: "Bandung", province: "Jawa Barat" });
     expect(
       matchesQuery(
         {
