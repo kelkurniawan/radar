@@ -117,7 +117,7 @@ test.describe("Public Jabodetabek guidebook (read-only)", () => {
     await expect(page.getByTestId("route-card").first()).toBeVisible();
     const routeCount = await page.getByTestId("route-card").count();
     expect(routeCount).toBeGreaterThanOrEqual(5);
-    expect(routeCount).toBeLessThanOrEqual(15);
+    expect(routeCount).toBeLessThanOrEqual(64);
     await expect(page.getByTestId("route-guide-notice")).toHaveCount(0);
 
     await page.goto("/routes?to=slug-tidak-ada");

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { PATCH_NOTES } from "@/content/changelog";
 import basicsJson from "@/content/guidebook/basics.json";
 import placesJson from "@/content/guidebook/places.json";
 import type { GuideCategory, GuidePlace } from "@/types/guidebook";
@@ -392,6 +393,60 @@ export default function MulaiPage() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section
+          id="patch-notes"
+          aria-labelledby="patch-notes-title"
+          className="border-y border-line/70 bg-sand"
+        >
+          <div className="mx-auto grid w-full max-w-[1400px] gap-8 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-20">
+            <div className="min-w-0 lg:col-span-4">
+              <p className="rk-eyebrow text-[10px] text-muted">Patch notes</p>
+              <h2
+                id="patch-notes-title"
+                className="mt-2 text-[1.85rem] font-extrabold leading-[1.08] tracking-[-0.035em] text-ink sm:text-[2.4rem]"
+              >
+                Yang sudah dibangun dan diperbarui.
+              </h2>
+              <p className="mt-4 max-w-[42ch] text-[14.5px] leading-relaxed text-muted sm:text-[15.5px]">
+                Catatan rilis RADAR, dari fitur pertama sampai pembaruan performa terbaru. Setiap
+                pembaruan dirilis ke produksi setelah lolos pemeriksaan.
+              </p>
+            </div>
+
+            <ol className="min-w-0 border-b border-line lg:col-span-8">
+              {PATCH_NOTES.map((note) => (
+                <li key={note.id} className="border-t border-line py-5 first:border-t-0 first:pt-0">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                      {note.date}
+                    </span>
+                    <span className="rounded-full border border-moss/25 bg-mint/60 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-forest">
+                      {note.version}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-[16px] font-extrabold leading-snug tracking-[-0.02em] text-ink">
+                    {note.title}
+                  </h3>
+                  <ul className="mt-2 grid gap-1.5">
+                    {note.items.map((item) => (
+                      <li
+                        key={item}
+                        className="flex gap-2.5 text-[13.5px] leading-relaxed text-muted"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-[7px] size-1.5 shrink-0 rounded-full bg-coral"
+                        />
+                        <span className="min-w-0">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 

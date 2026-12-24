@@ -29,6 +29,7 @@ export async function SiteHeader({
           </span>
           <Link
             href="/darurat"
+            prefetch={false}
             data-testid="nav-emergency"
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-coral/45 bg-[#fff4ee] px-2 text-[12px] font-bold text-[#8a2c0d] transition-colors duration-150 hover:border-coral/70 hover:bg-[#ffe9dc] sm:px-3 sm:text-[12.5px]"
           >

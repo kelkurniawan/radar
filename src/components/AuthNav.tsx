@@ -32,10 +32,10 @@ export function AuthNav({ user }: { user: PublicUser | null }) {
   if (!user) {
     return (
       <div className="flex items-center gap-1">
-        <Link href="/signin" data-testid="nav-signin" className={linkClass}>
+        <Link href="/signin" prefetch={false} data-testid="nav-signin" className={linkClass}>
           Masuk
         </Link>
-        <Link href="/signup" data-testid="nav-signup" className={outlineClass}>
+        <Link href="/signup" prefetch={false} data-testid="nav-signup" className={outlineClass}>
           Daftar
         </Link>
       </div>
@@ -54,6 +54,7 @@ export function AuthNav({ user }: { user: PublicUser | null }) {
       </span>
       <Link
         href="/onboarding"
+        prefetch={false}
         data-testid="nav-personalize"
         title="Lokasi & peringatan"
         className={`${linkClass} gap-1`}

@@ -39,6 +39,7 @@ export function PrimaryNav() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               data-testid={item.testId}
               aria-current={active ? "page" : undefined}
               className={[

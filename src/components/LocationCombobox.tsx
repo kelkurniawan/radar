@@ -182,7 +182,18 @@ export function LocationCombobox({
   // Live lookup across Indonesia (TomTom when enabled, OpenStreetMap fallback).
   useEffect(() => {
     const query = value.trim();
-    if (query.length < MIN_REMOTE_QUERY || query === skipQueryRef.current) {
+    const selectedCurated = selectedId
+      ? locations.find((location) => location.id === selectedId)
+      : undefined;
+    const alreadySelected = Boolean(
+      selectedCurated && normalizeText(selectedCurated.name) === normalizeText(query),
+    );
+    if (
+      !isOpen ||
+      query.length < MIN_REMOTE_QUERY ||
+      alreadySelected ||
+      query === skipQueryRef.current
+    ) {
       setRemote(IDLE_REMOTE);
       return;
     }
@@ -207,7 +218,7 @@ export function LocationCombobox({
       try {
         const response = await fetch(
           `/api/locations/search?q=${encodeURIComponent(query)}&limit=${MAX_REMOTE}`,
-          { signal: controller.signal, cache: "no-store" },
+          { signal: controller.signal },
         );
         if (!response.ok) throw new Error("lookup failed");
         const payload = (await response.json()) as {
@@ -246,7 +257,7 @@ export function LocationCombobox({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [value]);
+  }, [value, isOpen, selectedId, locations]);
 
   const matches = useMemo(() => {
     if (value.trim().length < MIN_REMOTE_QUERY) return curatedMatches;

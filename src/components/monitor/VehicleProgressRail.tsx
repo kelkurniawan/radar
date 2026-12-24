@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronRight, MapPin, Search } from "lucide-react";
-import { computeFleetStates } from "@/lib/softmap/fleet";
 import {
   getVehicleSnapshots,
   vehicleVisibleFor,
@@ -64,7 +63,7 @@ function departureLabel(iso: string): string {
 }
 
 /** "Koridor 1 — Blok M – Kota" becomes "Blok M – Kota"; the badge already shows "1". */
-function lineSubtitle(line: SoftTransitLine): string {
+function lineSubtitle(line: FleetLineState["line"]): string {
   for (const prefix of [`Koridor ${line.shortName} — `, `${line.shortName} — `]) {
     if (line.name.startsWith(prefix)) return line.name.slice(prefix.length);
   }
@@ -178,15 +177,24 @@ export function VehicleProgressRail({
   useEffect(() => {
     let cancelled = false;
     setFleetFailed(false);
-    computeFleetStates(minuteBucket * 60_000)
+    const controller = new AbortController();
+    fetch(`/api/fleet?at=${minuteBucket * 60_000}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("fleet request failed");
+        const payload = (await response.json()) as { lines?: FleetLineState[] };
+        if (!Array.isArray(payload.lines)) throw new Error("invalid fleet payload");
+        return payload.lines;
+      })
       .then((states) => {
         if (!cancelled) setFleet(states);
       })
-      .catch(() => {
-        if (!cancelled) setFleetFailed(true);
+      .catch((error: unknown) => {
+        if (cancelled || (error instanceof DOMException && error.name === "AbortError")) return;
+        setFleetFailed(true);
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [minuteBucket, retryToken]);
 
@@ -229,10 +237,31 @@ export function VehicleProgressRail({
     });
   };
 
+  const lineRequestRef = useRef(0);
+
+  const selectLine = (lineId: string | null) => {
+    const requestId = ++lineRequestRef.current;
+    if (!lineId) {
+      onSelectLine?.(null);
+      return;
+    }
+    fetch(`/api/fleet/line?id=${encodeURIComponent(lineId)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("line request failed");
+        const payload = (await response.json()) as { line?: SoftTransitLine };
+        if (!payload.line) throw new Error("invalid line payload");
+        return payload.line;
+      })
+      .then((line) => {
+        if (requestId === lineRequestRef.current) onSelectLine?.(line);
+      })
+      .catch(() => undefined);
+  };
+
   const handleLineClick = (state: FleetLineState) => {
     const line = state.line;
     const wasSelected = line.id === selectedLineId;
-    onSelectLine?.(wasSelected ? null : line);
+    selectLine(wasSelected ? null : line.id);
     if (state.vehicleCount > 0) toggleLine(line.id);
   };
 
@@ -241,7 +270,7 @@ export function VehicleProgressRail({
     event.preventDefault();
     const first = fleetNetworks[0]?.lines[0];
     if (!first) return;
-    onSelectLine?.(first.line);
+    selectLine(first.line.id);
     if (first.vehicleCount > 0) openLine(first.line.id);
   };
 

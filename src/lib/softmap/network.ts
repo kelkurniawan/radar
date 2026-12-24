@@ -932,18 +932,72 @@ export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
   return snapshots;
 }
 
+export type SoftTransitLineMeta = Omit<SoftTransitLine, "path" | "stations">;
+
+export interface FleetLineSummary extends SoftTransitLineMeta {
+  stationCount: number;
+}
+
+/** Only the fields the Armada list renders, so the response stays small. */
+export interface FleetVehicleSummary {
+  id: string;
+  label: string;
+  kind: SoftVehicleKind;
+  group: SoftVehicleGroup;
+  color: string;
+  tint: string;
+  directionLabel: string;
+  percent: number;
+  nextStop: string | null;
+  etaMinutes: number | null;
+  speedKmh: number;
+}
+
 /** One line of the complete fleet, including how many vehicles run right now. */
 export interface FleetLineState {
-  line: SoftTransitLine;
+  line: FleetLineSummary;
   vehicleCount: number;
   /** A few representative vehicles; the list never renders thousands of rows. */
-  vehicles: SoftVehicleSnapshot[];
+  vehicles: FleetVehicleSummary[];
   nextDepartureAt: string | null;
+}
+
+function toFleetLineSummary(line: SoftTransitLine): FleetLineSummary {
+  return {
+    id: line.id,
+    shortName: line.shortName,
+    name: line.name,
+    mode: line.mode,
+    kind: line.kind,
+    group: line.group,
+    network: line.network,
+    color: line.color,
+    tint: line.tint,
+    ink: line.ink,
+    stationCount: line.stations.length,
+  };
+}
+
+function toFleetVehicleSummary(vehicle: SoftVehicleSnapshot): FleetVehicleSummary {
+  return {
+    id: vehicle.id,
+    label: vehicle.label,
+    kind: vehicle.kind,
+    group: vehicle.group,
+    color: vehicle.color,
+    tint: vehicle.tint,
+    directionLabel: vehicle.directionLabel,
+    percent: vehicle.percent,
+    nextStop: vehicle.nextStop,
+    etaMinutes: vehicle.etaMinutes,
+    speedKmh: vehicle.speedKmh,
+  };
 }
 
 /**
  * Computes the complete scheduled fleet for every line in a snapshot. Used by the
- * Armada tab from the larger fleet snapshot loaded on demand.
+ * Armada tab from the larger fleet snapshot loaded on demand. Line geometry is
+ * omitted here and fetched only for the line the user selects.
  */
 export function getFleetStates(
   snapshotLike: Pick<RawScheduleSnapshot, "lines" | "patterns">,
@@ -959,10 +1013,10 @@ export function getFleetStates(
     const lineMap = groups.get(line.id);
     const ordered = lineMap ? orderedCandidates(lineMap) : [];
     return {
-      line,
+      line: toFleetLineSummary(line),
       vehicleCount: ordered.length,
       vehicles: sampleEvenly(ordered, samplePerLine).map((candidate) =>
-        buildVehicleSnapshot(candidate, daySeconds),
+        toFleetVehicleSummary(buildVehicleSnapshot(candidate, daySeconds)),
       ),
       nextDepartureAt:
         ordered.length === 0
@@ -970,6 +1024,15 @@ export function getFleetStates(
           : null,
     };
   });
+}
+
+/** Full geometry and stops for one line, used when highlighting it on the map. */
+export function getFleetLineDetail(
+  snapshotLike: Pick<RawScheduleSnapshot, "lines">,
+  lineId: string,
+): SoftTransitLine | null {
+  const raw = snapshotLike.lines.find((line) => line.id === lineId);
+  return raw ? toTransitLine(raw) : null;
 }
 
 export function getVehicleSnapshotById(id: string, nowMs: number): SoftVehicleSnapshot | null {

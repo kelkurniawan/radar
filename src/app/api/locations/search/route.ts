@@ -9,8 +9,10 @@ const MAX_QUERY = 160;
 const ATTRIBUTION_OSM = "Data lokasi: © OpenStreetMap contributors (Photon, Nominatim)";
 const ATTRIBUTION_TOMTOM = "Data lokasi: © TomTom · © OpenStreetMap contributors";
 
-function json(payload: unknown, status = 200): Response {
-  return NextResponse.json(payload, { status, headers: { "Cache-Control": "no-store" } });
+const HEALTHY_CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+
+function json(payload: unknown, status = 200, cacheControl = "no-store"): Response {
+  return NextResponse.json(payload, { status, headers: { "Cache-Control": cacheControl } });
 }
 
 /** Curated places first, then live OpenStreetMap results that are not already listed. */
@@ -41,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
   if (query.length < 2) {
-    return json({ results: [], degraded: false, attribution: ATTRIBUTION_OSM });
+    return json({ results: [], degraded: false, attribution: ATTRIBUTION_OSM }, 200, HEALTHY_CACHE);
   }
 
   const curated = COMMUTER_LOCATIONS.filter((location) => matchesQuery(location, query));
@@ -51,9 +53,13 @@ export async function GET(request: Request): Promise<Response> {
     ? ATTRIBUTION_TOMTOM
     : ATTRIBUTION_OSM;
 
-  return json({
-    results,
-    degraded: remote.degraded,
-    attribution,
-  });
+  return json(
+    {
+      results,
+      degraded: remote.degraded,
+      attribution,
+    },
+    200,
+    remote.degraded ? "no-store" : HEALTHY_CACHE,
+  );
 }

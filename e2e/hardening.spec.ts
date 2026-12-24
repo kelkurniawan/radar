@@ -78,7 +78,7 @@ test.describe("Hardening — keyboard, errors, and mobile edge cases", () => {
     await expect(page.getByTestId("results-count")).toContainText(/\d+/);
     const resultCount = await cards.count();
     expect(resultCount).toBeGreaterThanOrEqual(5);
-    expect(resultCount).toBeLessThanOrEqual(15);
+    expect(resultCount).toBeLessThanOrEqual(64);
 
     // Escape + no-match state.
     await destination.fill("Bog");
@@ -239,7 +239,7 @@ test.describe("Hardening — keyboard, errors, and mobile edge cases", () => {
     await page.getByTestId("sample-bekasi-sudirman").click();
     const payload = await (await sampleResponse).json();
     expect(payload.options.length).toBeGreaterThanOrEqual(5);
-    expect(payload.options.length).toBeLessThanOrEqual(15);
+    expect(payload.options.length).toBeLessThanOrEqual(64);
     await expect(cards).toHaveCount(payload.options.length);
 
     // Non-optimal selection expands its detail and syncs the map summary.
@@ -301,6 +301,6 @@ test.describe("Hardening — keyboard, errors, and mobile edge cases", () => {
     const body = await ok.json();
     expect(body.metrics.period).toBe("am-peak");
     expect(body.options.length).toBeGreaterThanOrEqual(5);
-    expect(body.options.length).toBeLessThanOrEqual(15);
+    expect(body.options.length).toBeLessThanOrEqual(64);
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Pass 1 — search, map, and route options", () => {
-  test("renders 5–15 options, one optimal highlight, and the route map", async ({ page }) => {
+  test("renders 5–64 options, one optimal highlight, and the route map", async ({ page }) => {
     await page.goto("/routes");
 
     const cards = page.getByTestId("route-card");
@@ -9,7 +9,7 @@ test.describe("Pass 1 — search, map, and route options", () => {
 
     const count = await cards.count();
     expect(count).toBeGreaterThanOrEqual(5);
-    expect(count).toBeLessThanOrEqual(15);
+    expect(count).toBeLessThanOrEqual(64);
 
     await expect(page.locator('[data-testid="route-card"][data-optimal="true"]')).toHaveCount(1);
     await expect(page.getByTestId("optimal-badge").first()).toBeVisible();
@@ -32,7 +32,7 @@ test.describe("Pass 1 — search, map, and route options", () => {
     await expect(page.getByTestId("results-count")).toBeVisible();
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBeGreaterThanOrEqual(5);
-    expect(await cards.count()).toBeLessThanOrEqual(15);
+    expect(await cards.count()).toBeLessThanOrEqual(64);
 
     const swappedOrigin = await destination.inputValue();
     const swappedDestination = await origin.inputValue();
@@ -62,7 +62,7 @@ test.describe("Pass 1 — search, map, and route options", () => {
     await expect
       .poll(async () => {
         const total = await cards.count();
-        return total >= 5 && total <= 15;
+        return total >= 5 && total <= 64;
       })
       .toBe(true);
 

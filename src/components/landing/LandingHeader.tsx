@@ -6,6 +6,7 @@ const APP_LINKS = [
   { href: "/routes", label: "Cari rute" },
   { href: "/guidebook", label: "Panduan" },
   { href: "/scheduled", label: "Jadwal" },
+  { href: "/mulai#patch-notes", label: "Pembaruan" },
 ] as const;
 
 export function LandingHeader() {
@@ -20,6 +21,7 @@ export function LandingHeader() {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               className="inline-flex h-11 items-center rounded-xl px-3.5 text-[13.5px] font-bold text-ink transition-colors hover:bg-mint/60 hover:text-forest"
             >
               {item.label}
@@ -28,6 +30,7 @@ export function LandingHeader() {
         </nav>
         <Link
           href="/"
+          prefetch={false}
           className="inline-flex h-11 shrink-0 items-center rounded-xl border border-ink/15 bg-card px-4 text-[13px] font-bold text-ink transition-colors hover:border-ink/30 hover:bg-sand md:hidden"
         >
           Peta live

@@ -492,7 +492,7 @@ describe("GET /api/locations/search", () => {
       new Request("http://localhost/api/locations/search?q=monas&limit=6"),
     );
     expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=300");
 
     const body = (await response.json()) as {
       results: Array<{ id: string; name: string }>;

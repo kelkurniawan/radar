@@ -41,6 +41,7 @@ export function SiteFooter({ alwaysVisible = false }: SiteFooterProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={false}
                     className="inline-flex h-11 items-center rounded-lg px-2.5 text-[12.5px] font-bold text-forest underline decoration-moss/40 underline-offset-4 transition-colors hover:text-moss"
                   >
                     {item.label}
