@@ -6,6 +6,7 @@ import { COMMUTER_LOCATIONS, QUICK_SAMPLES } from "@/lib/engine/locations";
 import { searchRoutesLive } from "@/lib/engine/live";
 import { searchRoutes, searchRoutesWithContext } from "@/lib/engine/search";
 import { getPlaceBySlug, guidePlaceToPlaceInput } from "@/lib/guidebook/data";
+import { routeSearchFromParams } from "@/lib/routes/share";
 import { locationFromPlaceInput } from "@/lib/server/geocode";
 import type { RouteSearchRequest, RouteSearchResponse } from "@/types/commute";
 
@@ -54,21 +55,28 @@ export const metadata: Metadata = {
 export default async function RoutesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ to?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const rawTo = Array.isArray(params.to) ? params.to[0] : params.to;
+  const flatParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (typeof first === "string") flatParams.set(key, first);
+  }
+  const shared = routeSearchFromParams(flatParams);
+  const rawTo = flatParams.get("to");
   const toSlug = rawTo?.trim();
-  const guidePlace = toSlug ? getPlaceBySlug(toSlug) : undefined;
+  const guidePlace = !shared && toSlug ? getPlaceBySlug(toSlug) : undefined;
   const guideDestination = guidePlace
     ? locationFromPlaceInput(guidePlaceToPlaceInput(guidePlace))
     : null;
 
   const sample = QUICK_SAMPLES[0];
   const request: RouteSearchRequest =
-    guidePlace && guideDestination
+    shared?.request ??
+    (guidePlace && guideDestination
       ? { originId: sample.originId, destinationPlace: guidePlaceToPlaceInput(guidePlace) }
-      : { originId: sample.originId, destinationId: sample.destinationId };
+      : { originId: sample.originId, destinationId: sample.destinationId });
 
   const seedKey = JSON.stringify(request);
   let initialResult: RouteSearchResponse;
@@ -80,16 +88,28 @@ export default async function RoutesPage({
       initialResult = await searchRoutesLive(request);
     } catch {
       // Live routing or geocoding is unavailable: render the offline estimate.
-      initialResult = guideDestination
-        ? searchRoutesWithContext(request, undefined, { destination: guideDestination })
-        : searchRoutes(request);
+      const originContext = request.originPlace
+        ? locationFromPlaceInput(request.originPlace)
+        : guidePlace
+          ? undefined
+          : null;
+      const destinationContext = request.destinationPlace
+        ? locationFromPlaceInput(request.destinationPlace)
+        : guideDestination;
+      initialResult =
+        originContext || destinationContext
+          ? searchRoutesWithContext(request, undefined, {
+              ...(originContext ? { origin: originContext } : {}),
+              ...(destinationContext ? { destination: destinationContext } : {}),
+            })
+          : searchRoutes(request);
     }
     writeSeed(seedKey, initialResult);
   }
 
   const guideNotice =
-    toSlug && !guidePlace
-      ? "Tujuan dari Panduan tidak ditemukan. Menampilkan rute contoh — pilih tujuan secara manual."
+    !shared && toSlug && !guidePlace
+      ? "Tujuan dari Panduan tidak ditemukan. Menampilkan rute contoh. Pilih tujuan secara manual."
       : null;
 
   return (
@@ -101,6 +121,7 @@ export default async function RoutesPage({
           locations={COMMUTER_LOCATIONS}
           samples={QUICK_SAMPLES}
           guideNotice={guideNotice}
+          initialRouteId={shared?.routeId ?? null}
         />
       </main>
       <SiteFooter />

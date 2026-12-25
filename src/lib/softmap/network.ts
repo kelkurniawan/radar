@@ -1,7 +1,6 @@
 import type { FeatureCollection, LineString } from "geojson";
 import type { LatLng } from "@/types/commute";
 import type { WazeJam, WazeTrafficResponse, WazeTrafficStatus } from "@/types/traffic";
-import scheduleSnapshot from "@/lib/transit/schedule-snapshot.json";
 
 /**
  * Soft, mobile-friendly public-transport monitor network for RADAR.
@@ -540,14 +539,6 @@ export interface RawScheduleSnapshot {
   patterns: RawSnapshotPattern[];
 }
 
-const snapshot = scheduleSnapshot as unknown as RawScheduleSnapshot;
-
-export const TRANSIT_SCHEDULE_META = {
-  generatedAt: snapshot.generatedAt,
-  note: snapshot.note,
-  sources: snapshot.sources,
-};
-
 function toLatLng([lat, lng]: PointTuple): LatLng {
   return { lat, lng };
 }
@@ -568,10 +559,6 @@ function toTransitLine(line: RawSnapshotLine): SoftTransitLine {
     stations: line.stations.map(([name, lat, lng]) => ({ name, lat, lng })),
   };
 }
-
-export const TRANSIT_LINES: readonly SoftTransitLine[] = snapshot.lines.map(toTransitLine);
-
-const LINE_BY_ID = new Map(TRANSIT_LINES.map((line) => [line.id, line] as const));
 
 function haversineKm(a: LatLng, b: LatLng): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -647,11 +634,6 @@ function compilePatterns(
     .map((raw, index) => compilePattern(raw, index, lineById))
     .filter((pattern): pattern is PatternRuntime => pattern !== null);
 }
-
-const COMPILED_PATTERNS: readonly PatternRuntime[] = compilePatterns(
-  snapshot.patterns,
-  LINE_BY_ID,
-);
 
 function pointAlongPattern(
   pattern: PatternRuntime,
@@ -914,22 +896,41 @@ function nextDepartureIso(
   return best === null ? null : new Date((best - 7 * 3600) * 1000).toISOString();
 }
 
+export interface VehiclePlanner {
+  lines: readonly SoftTransitLine[];
+  /** Active public-transport vehicles at the given instant, derived from GTFS trips/frequencies. */
+  vehiclesAt: (nowMs: number) => SoftVehicleSnapshot[];
+}
+
 /**
- * Returns active public-transport vehicles at the given instant, derived from
- * GTFS Schedule trips/frequencies at Asia/Jakarta time. At most
- * MAX_VEHICLES_PER_LINE vehicles are shown per line to keep the mobile map legible.
+ * Compiles a schedule snapshot once, then answers vehicle queries for any instant.
+ * Used only on the server; the browser receives compact lines and vehicles from the API.
  */
-export function getVehicleSnapshots(nowMs: number): SoftVehicleSnapshot[] {
-  const { groups, daySeconds } = collectCandidates(COMPILED_PATTERNS, nowMs);
-  const snapshots: SoftVehicleSnapshot[] = [];
-  for (const line of TRANSIT_LINES) {
-    const lineMap = groups.get(line.id);
-    if (!lineMap || lineMap.size === 0) continue;
-    for (const candidate of sampleEvenly(orderedCandidates(lineMap), MAX_VEHICLES_PER_LINE)) {
-      snapshots.push(buildVehicleSnapshot(candidate, daySeconds));
-    }
-  }
-  return snapshots;
+export function createVehiclePlanner(
+  snapshotLike: Pick<RawScheduleSnapshot, "lines" | "patterns">,
+): VehiclePlanner {
+  const lines = snapshotLike.lines.map(toTransitLine);
+  const lineById = new Map(lines.map((line) => [line.id, line] as const));
+  const patterns = compilePatterns(snapshotLike.patterns, lineById);
+
+  return {
+    lines,
+    vehiclesAt(nowMs) {
+      const { groups, daySeconds } = collectCandidates(patterns, nowMs);
+      const snapshots: SoftVehicleSnapshot[] = [];
+      for (const line of lines) {
+        const lineMap = groups.get(line.id);
+        if (!lineMap || lineMap.size === 0) continue;
+        for (const candidate of sampleEvenly(
+          orderedCandidates(lineMap),
+          MAX_VEHICLES_PER_LINE,
+        )) {
+          snapshots.push(buildVehicleSnapshot(candidate, daySeconds));
+        }
+      }
+      return snapshots;
+    },
+  };
 }
 
 export type SoftTransitLineMeta = Omit<SoftTransitLine, "path" | "stations">;
@@ -1035,10 +1036,6 @@ export function getFleetLineDetail(
   return raw ? toTransitLine(raw) : null;
 }
 
-export function getVehicleSnapshotById(id: string, nowMs: number): SoftVehicleSnapshot | null {
-  return getVehicleSnapshots(nowMs).find((snapshot) => snapshot.id === id) ?? null;
-}
-
 export function vehicleVisibleFor(
   vehicle: Pick<SoftVehicleSnapshot, "group">,
   layers: SoftLayerVisibility,
@@ -1081,4 +1078,18 @@ export function modeLabel(mode: SoftVehicleKind): string {
     default:
       return "Mobil";
   }
+}
+
+export interface SoftmapNetworkMeta {
+  generatedAt: string;
+  note: string;
+  sourceCount: number;
+}
+
+/** Compact schedule payload served to the map; patterns and trips stay on the server. */
+export interface SoftmapNetworkPayload {
+  at: string;
+  lines: SoftTransitLine[];
+  vehicles: SoftVehicleSnapshot[];
+  meta: SoftmapNetworkMeta;
 }

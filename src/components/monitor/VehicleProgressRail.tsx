@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronRight, MapPin, Search } from "lucide-react";
 import {
-  getVehicleSnapshots,
   vehicleVisibleFor,
   type FleetLineState,
   type SoftLayerVisibility,
@@ -15,6 +14,8 @@ import { SoftVehicleIcon } from "@/components/softmap/icons";
 export interface VehicleProgressRailProps {
   clockMs: number;
   layers: SoftLayerVisibility;
+  /** Scheduled vehicles fetched for the current minute from /api/softmap/network. */
+  vehicleSnapshots: readonly SoftVehicleSnapshot[];
   selectedVehicleId: string | null;
   onSelectVehicle: (id: string | null) => void;
   selectedLineId?: string | null;
@@ -127,14 +128,15 @@ function buildFleetNetworks(fleet: FleetLineState[], query: string): FleetNetwor
 export function VehicleProgressRail({
   clockMs,
   layers,
+  vehicleSnapshots,
   selectedVehicleId,
   onSelectVehicle,
   selectedLineId = null,
   onSelectLine,
 }: VehicleProgressRailProps) {
   const vehicles = useMemo(
-    () => getVehicleSnapshots(clockMs).filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
-    [clockMs, layers],
+    () => vehicleSnapshots.filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
+    [vehicleSnapshots, layers],
   );
 
   const groups = useMemo<VehicleGroup[]>(() => {

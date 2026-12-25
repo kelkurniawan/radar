@@ -51,9 +51,11 @@ import type {
 import type { ScheduledTrip, ScheduledTripView } from "@/types/scheduled";
 import {
   DEFAULT_SOFT_LAYERS,
-  TRANSIT_SCHEDULE_META,
   type SoftLayerVisibility,
   type SoftTransitLine,
+  type SoftVehicleSnapshot,
+  type SoftmapNetworkMeta,
+  type SoftmapNetworkPayload,
 } from "@/lib/softmap/network";
 import { SoftIncidentIcon } from "@/components/softmap/icons";
 import { MapHomeSheet, type HomeTab, type SheetSnap } from "./MapHomeSheet";
@@ -118,6 +120,11 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [selectedLine, setSelectedLine] = useState<SoftTransitLine | null>(null);
   const [layers, setLayers] = useState<SoftLayerVisibility>(DEFAULT_SOFT_LAYERS);
+  const [transitLines, setTransitLines] = useState<readonly SoftTransitLine[]>([]);
+  const [transitVehicles, setTransitVehicles] = useState<readonly SoftVehicleSnapshot[]>([]);
+  const [scheduleMeta, setScheduleMeta] = useState<SoftmapNetworkMeta | null>(null);
+  const [networkLoaded, setNetworkLoaded] = useState(false);
+  const [networkRetryToken, setNetworkRetryToken] = useState(0);
   const [clockMs, setClockMs] = useState<number>(() =>
     initialSnapshot ? new Date(initialSnapshot.generatedAt).getTime() : 0,
   );
@@ -139,7 +146,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const seqRef = useRef(0);
 
-  // One-second clock keeps progress bars and vehicle positions moving without refetching.
+  // One-second clock keeps relative times and traffic colours fresh without refetching.
   useEffect(() => {
     setClockMs(Date.now());
     const timer = window.setInterval(() => setClockMs(Date.now()), 1000);
@@ -252,6 +259,55 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
     return snapshot ? new Date(snapshot.generatedAt).getTime() : 0;
   }, [clockMs, snapshot]);
 
+  // Transit lines and vehicle positions come from a cached, compact API and refresh each minute.
+  const networkMinute = Math.floor(nowMs / 60_000);
+  const linesLoadedRef = useRef(false);
+  useEffect(() => {
+    if (networkMinute <= 0) return undefined;
+    const controller = new AbortController();
+    let cancelled = false;
+    const needLines = !linesLoadedRef.current;
+    const url = `/api/softmap/network?at=${networkMinute * 60_000}${needLines ? "" : "&compact=1"}`;
+    fetch(url, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("network request failed");
+        return (await response.json()) as Partial<SoftmapNetworkPayload>;
+      })
+      .then((payload) => {
+        if (cancelled) return;
+        if (Array.isArray(payload.lines) && payload.lines.length > 0) {
+          linesLoadedRef.current = true;
+          setTransitLines(payload.lines);
+        }
+        if (Array.isArray(payload.vehicles)) setTransitVehicles(payload.vehicles);
+        const meta = payload.meta;
+        if (meta && typeof meta.generatedAt === "string") {
+          setScheduleMeta({
+            generatedAt: meta.generatedAt,
+            note: typeof meta.note === "string" ? meta.note : "",
+            sourceCount: typeof meta.sourceCount === "number" ? meta.sourceCount : 0,
+          });
+        }
+        if (Array.isArray(payload.vehicles)) setNetworkLoaded(true);
+      })
+      .catch((error: unknown) => {
+        if (cancelled || (error instanceof DOMException && error.name === "AbortError")) return;
+        // Keep the previous minute's lines and vehicles; the next minute retries.
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [networkMinute, networkRetryToken]);
+
+  // Clear a selected vehicle once it finishes its trip and disappears from the next minute.
+  useEffect(() => {
+    if (!networkLoaded || !selectedVehicleId) return;
+    if (!transitVehicles.some((vehicle) => vehicle.id === selectedVehicleId)) {
+      setSelectedVehicleId(null);
+    }
+  }, [networkLoaded, selectedVehicleId, transitVehicles]);
+
   const alertRadiusKm = user?.alertRadiusKm ?? 5;
   const savedPlaces = useMemo<GeoPoint[]>(() => {
     const places: GeoPoint[] = [];
@@ -320,22 +376,46 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
 
   const filteredReports = useMemo(() => {
     if (!snapshot || (sourceFilter !== "all" && sourceFilter !== "manual")) return [];
-    return snapshot.reports.filter(
+    const list = snapshot.reports.filter(
       (report) =>
         (typeFilter === "all" || report.type === typeFilter) &&
         (!nearbyActive || nearbyAlertDistance(report) !== null),
     );
-  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance]);
+    if (!nearbyActive) return list;
+    return [...list].sort(
+      (a, b) =>
+        (nearestKm(a, nearbyOrigins) ?? Number.POSITIVE_INFINITY) -
+          (nearestKm(b, nearbyOrigins) ?? Number.POSITIVE_INFINITY) ||
+        b.createdAt.localeCompare(a.createdAt),
+    );
+  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance, nearbyOrigins]);
 
   const filteredAlerts = useMemo(() => {
     if (!snapshot || sourceFilter === "manual") return [];
-    return snapshot.autoAlerts.filter(
+    const list = snapshot.autoAlerts.filter(
       (alert) =>
         (sourceFilter === "all" || alert.source === sourceFilter) &&
         (typeFilter === "all" || alert.type === typeFilter) &&
         (!nearbyActive || nearbyAlertDistance(alert) !== null),
     );
-  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance]);
+    if (!nearbyActive) return list;
+    return [...list].sort(
+      (a, b) =>
+        (nearestKm(a, nearbyOrigins) ?? Number.POSITIVE_INFINITY) -
+          (nearestKm(b, nearbyOrigins) ?? Number.POSITIVE_INFINITY) ||
+        b.occurredAt.localeCompare(a.occurredAt),
+    );
+  }, [snapshot, sourceFilter, typeFilter, nearbyActive, nearbyAlertDistance, nearbyOrigins]);
+
+  const nearestNearbyKm = useMemo(() => {
+    if (!nearbyActive) return null;
+    let best: number | null = null;
+    for (const item of [...filteredReports, ...filteredAlerts]) {
+      const km = nearestKm(item, nearbyOrigins);
+      if (km !== null && (best === null || km < best)) best = km;
+    }
+    return best;
+  }, [nearbyActive, filteredReports, filteredAlerts, nearbyOrigins]);
 
   useEffect(() => {
     setVisibleAlerts(ALERT_PAGE_SIZE);
@@ -527,7 +607,10 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       data-testid="monitor-refresh"
       aria-label={refreshing ? "Sedang memuat ulang data live" : "Muat ulang data live"}
       title="Muat ulang data live"
-      onClick={() => void load("refresh")}
+      onClick={() => {
+        void load("refresh");
+        setNetworkRetryToken((token) => token + 1);
+      }}
       disabled={refreshing}
       className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink transition-colors duration-150 hover:border-moss/40 hover:bg-mint/50 disabled:cursor-not-allowed disabled:opacity-55"
     >
@@ -626,6 +709,16 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
             ) : null}
           </p>
         ) : null}
+        {nearbyActive ? (
+          <p
+            data-testid="monitor-nearby-summary"
+            className="px-1 text-[10.5px] font-medium text-ink/65"
+          >
+            {nearestNearbyKm !== null
+              ? `Terdekat ${formatDistanceKm(nearestNearbyKm)} dari ${nearbyOriginLabel || "lokasimu"}. Urutan dimulai dari yang paling dekat.`
+              : `Belum ada laporan dalam ±${alertRadiusKm} km dari ${nearbyOriginLabel || "lokasimu"}.`}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -677,7 +770,9 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
             Kondisi jalan saat ini
           </h2>
           <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
-            Laporan warga lebih dulu, lalu peringatan lalu lintas otomatis dan berita terkini.
+            {nearbyActive
+              ? `Menampilkan yang terdekat dari ${nearbyOriginLabel || "lokasimu"} dalam ±${alertRadiusKm} km.`
+              : "Laporan warga lebih dulu, lalu peringatan lalu lintas otomatis dan berita terkini."}
           </p>
         </div>
         {refreshButton}
@@ -834,6 +929,7 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
       <VehicleProgressRail
         clockMs={nowMs}
         layers={layers}
+        vehicleSnapshots={transitVehicles}
         selectedVehicleId={selectedVehicleId}
         onSelectVehicle={selectVehicleFromMap}
         selectedLineId={selectedLine?.id ?? null}
@@ -873,7 +969,11 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
             status="Aktif"
             tone="ok"
             description="Rute, stasiun, dan posisi armada KRL, MRT, LRT, TransJakarta, Transjabodetabek, JakLingko, Royaltrans, dan Bus Integrasi diperkirakan dari jadwal GTFS pada waktu WIB saat ini, bukan GPS langsung. Sumber: Open-KRL (CC-BY-4.0, jadwal hari kerja), GTFS TransJakarta, dan ModaHub/PetakPeta untuk MRT & LRT (tidak resmi)."
-            extra={`Jadwal diperbarui ${formatDateWib(TRANSIT_SCHEDULE_META.generatedAt)} · ${TRANSIT_SCHEDULE_META.sources.length} sumber`}
+            extra={
+              scheduleMeta
+                ? `Jadwal diperbarui ${formatDateWib(scheduleMeta.generatedAt)} · ${scheduleMeta.sourceCount} sumber`
+                : undefined
+            }
           />
           <SourceRow
             label="Estimasi lalu lintas & peta halus"
@@ -997,6 +1097,8 @@ export function LiveMonitor({ initialSnapshot, user, socialAccounts = [] }: Live
         onSelectVehicle={selectVehicleFromMap}
         selectedLine={selectedLine}
         onSelectLine={selectLineFromMap}
+        transitLines={transitLines}
+        vehicles={transitVehicles}
         layers={layers}
         onToggleLayer={toggleLayer}
         tomtomActive={tomtomActive}

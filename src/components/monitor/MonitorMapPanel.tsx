@@ -5,9 +5,9 @@ import { ChevronDown, ExternalLink, Layers, X } from "lucide-react";
 import type { MonitorAutoAlert, MonitorReport } from "@/types/monitor";
 import {
   DEFAULT_SOFT_LAYERS,
-  getVehicleSnapshotById,
   type SoftLayerVisibility,
   type SoftTransitLine,
+  type SoftVehicleSnapshot,
 } from "@/lib/softmap/network";
 import { SoftIncidentIcon, SoftVehicleIcon } from "@/components/softmap/icons";
 import { wazeNavigateUrl } from "@/components/map/MapOverlays";
@@ -46,6 +46,9 @@ export interface MonitorMapPanelProps {
   nowMs: number;
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
+  /** Transit lines and scheduled vehicles fetched from /api/softmap/network. */
+  transitLines?: readonly SoftTransitLine[];
+  vehicles?: readonly SoftVehicleSnapshot[];
   selectedLine?: SoftTransitLine | null;
   onSelectLine?: (line: SoftTransitLine | null) => void;
   layers?: SoftLayerVisibility;
@@ -62,6 +65,8 @@ export function MonitorMapPanel({
   nowMs,
   selectedVehicleId = null,
   onSelectVehicle,
+  transitLines = [],
+  vehicles = [],
   selectedLine = null,
   onSelectLine,
   layers = DEFAULT_SOFT_LAYERS,
@@ -129,8 +134,8 @@ export function MonitorMapPanel({
 
   const selectedVehicle = useMemo(() => {
     if (!selectedVehicleId) return null;
-    return getVehicleSnapshotById(selectedVehicleId, nowMs);
-  }, [selectedVehicleId, nowMs]);
+    return vehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? null;
+  }, [selectedVehicleId, vehicles]);
 
   return (
     <section
@@ -158,6 +163,8 @@ export function MonitorMapPanel({
                 onSelectVehicle={onSelectVehicle}
                 selectedLine={selectedLine}
                 clockMs={nowMs}
+                transitLines={transitLines}
+                vehicleSnapshots={vehicles}
               />
             }
           >
@@ -183,6 +190,8 @@ export function MonitorMapPanel({
                 onSelectVehicle={onSelectVehicle}
                 selectedLine={selectedLine}
                 clockMs={nowMs}
+                transitLines={transitLines}
+                vehicleSnapshots={vehicles}
               />
             }
           >
@@ -194,6 +203,8 @@ export function MonitorMapPanel({
               selectedVehicleId={selectedVehicleId}
               onSelectVehicle={onSelectVehicle}
               layers={layers}
+              transitLines={transitLines}
+              vehicles={vehicles}
               selectedLine={selectedLine}
               tomtomActive={tomtomActive}
               clockMs={nowMs}

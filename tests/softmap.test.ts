@@ -6,14 +6,16 @@ import {
   MAX_VEHICLES_PER_LINE,
   SCHEDULE_STATUS_LABEL,
   TRAFFIC_CORRIDORS,
-  TRANSIT_LINES,
-  TRANSIT_SCHEDULE_META,
   getTrafficStates,
-  getVehicleSnapshotById,
-  getVehicleSnapshots,
   trafficLevelAt,
   vehicleVisibleFor,
 } from "@/lib/softmap/network";
+import {
+  TRANSIT_LINES,
+  TRANSIT_SCHEDULE_META,
+  getVehicleSnapshotById,
+  getVehicleSnapshots,
+} from "@/lib/softmap/schedule";
 import {
   SOFT_TYPE_THEME,
   incidentGlyphSvg,

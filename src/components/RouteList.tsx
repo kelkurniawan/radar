@@ -25,6 +25,7 @@ import {
   type SortKey,
 } from "@/components/commuteMeta";
 import { formatClockWib, formatDateWib } from "@/lib/format";
+import { buildRouteSharePath } from "@/lib/routes/share";
 import type { RouteOption, RouteSearchResponse } from "@/types/commute";
 
 type RouteFilter = "all" | "rail" | "bus" | "ride" | "combined";
@@ -168,6 +169,8 @@ export function RouteList({
                 selected={option.id === selectedRouteId}
                 onSelect={onSelectRoute}
                 departureLabel={result.metrics.departureLabel}
+                departureIso={result.metrics.departureTime}
+                sharePath={buildRouteSharePath(result, option.id)}
                 originName={result.origin.name}
                 destinationName={result.destination.name}
                 originId={result.origin.id}

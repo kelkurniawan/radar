@@ -299,7 +299,13 @@ test.describe("Hardening — keyboard, errors, and mobile edge cases", () => {
     expect(ok.status()).toBe(200);
     expect(ok.headers()["cache-control"]).toBe("no-store");
     const body = await ok.json();
-    expect(body.metrics.period).toBe("am-peak");
+    const weekdayWib = new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date());
+    expect(body.metrics.period).toBe(
+      weekdayWib === "Sat" || weekdayWib === "Sun" ? "off-peak" : "am-peak",
+    );
     expect(body.options.length).toBeGreaterThanOrEqual(5);
     expect(body.options.length).toBeLessThanOrEqual(64);
   });

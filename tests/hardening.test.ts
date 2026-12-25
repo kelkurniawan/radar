@@ -586,7 +586,12 @@ describe("hardening — API input matrix", () => {
     const body = (await ok.json()) as RouteSearchResponse;
     expect(body.origin.id).toBe("monas");
     expect(body.destination.id).toBe("scbd");
-    expect(body.metrics.period).toBe("am-peak");
+    const weekdayWib = new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      timeZone: "Asia/Jakarta",
+    }).format(new Date());
+    const isWeekendWib = weekdayWib === "Sat" || weekdayWib === "Sun";
+    expect(body.metrics.period).toBe(isWeekendWib ? "off-peak" : "am-peak");
     expect(body.metrics.departureLabel).toBe("07:30 WIB");
     assertResponseCoherence(body);
 

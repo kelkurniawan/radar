@@ -29,6 +29,7 @@ export interface CommuterAppProps {
   locations: readonly CommuterLocation[];
   samples: readonly QuickSample[];
   guideNotice?: string | null;
+  initialRouteId?: string | null;
 }
 
 interface FieldState {
@@ -115,6 +116,7 @@ export function CommuterApp({
   locations,
   samples,
   guideNotice = null,
+  initialRouteId = null,
 }: CommuterAppProps) {
   const [origin, setOrigin] = useState<FieldState>(() => fieldFromLocation(initialResult.origin));
   const [destination, setDestination] = useState<FieldState>(() =>
@@ -122,9 +124,15 @@ export function CommuterApp({
   );
   const [departureKey, setDepartureKey] = useState<DepartureKey>("now");
   const [result, setResult] = useState<RouteSearchResponse | null>(initialResult);
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() =>
-    defaultSelectionId(initialResult.options),
-  );
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(() => {
+    if (
+      initialRouteId &&
+      initialResult.options.some((option) => option.id === initialRouteId)
+    ) {
+      return initialRouteId;
+    }
+    return defaultSelectionId(initialResult.options);
+  });
   const [sortKey, setSortKey] = useState<SortKey>("optimal");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

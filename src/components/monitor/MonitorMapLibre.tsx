@@ -14,16 +14,14 @@ import type { MonitorAutoAlert, MonitorReport, MonitorReportType, MonitorSeverit
 import type { WazeTrafficResponse } from "@/types/traffic";
 import {
   DEFAULT_SOFT_LAYERS,
-  TRANSIT_LINES,
   getTrafficStates,
-  getVehicleSnapshotById,
-  getVehicleSnapshots,
   parseWazeTrafficResponse,
   trafficLegendRows,
   vehicleVisibleFor,
   wazeJamCollection,
   type SoftLayerVisibility,
   type SoftTransitLine,
+  type SoftVehicleSnapshot,
 } from "@/lib/softmap/network";
 import {
   softIncidentBadgeHtml,
@@ -99,6 +97,10 @@ export interface MonitorMapLibreProps {
   selectedVehicleId?: string | null;
   onSelectVehicle?: (id: string | null) => void;
   layers?: SoftLayerVisibility;
+  /** Transit lines from /api/softmap/network; drawn beneath traffic and incidents. */
+  transitLines?: readonly SoftTransitLine[];
+  /** Scheduled vehicle positions for the current minute from /api/softmap/network. */
+  vehicles?: readonly SoftVehicleSnapshot[];
   /** A fleet line picked from the Armada directory; drawn in a distinct selection colour and fitted. */
   selectedLine?: SoftTransitLine | null;
   /** True when the TomTom incident feed is active; live flow tiles replace the heuristic corridors. */
@@ -133,10 +135,13 @@ function incidentSegmentCollection(alerts: MonitorAutoAlert[]): IncidentSegmentC
 }
 type StationCollection = FeatureCollection<Point, { color: string; name: string }>;
 
-function transitCollection(group: "bus" | "rail"): TransitCollection {
+function transitCollection(
+  group: "bus" | "rail",
+  lines: readonly SoftTransitLine[],
+): TransitCollection {
   return {
     type: "FeatureCollection",
-    features: TRANSIT_LINES.filter((line) => line.group === group).map((line) => ({
+    features: lines.filter((line) => line.group === group).map((line) => ({
       type: "Feature",
       properties: { color: line.color, id: line.id, mode: line.mode },
       geometry: {
@@ -228,10 +233,10 @@ function setSelectedTransitData(
   }
 }
 
-function stationCollection(): StationCollection {
+function stationCollection(lines: readonly SoftTransitLine[]): StationCollection {
   const seen = new Set<string>();
   const features: StationCollection["features"] = [];
-  for (const line of TRANSIT_LINES) {
+  for (const line of lines) {
     if (line.group !== "rail") continue;
     for (const station of line.stations) {
       const key = `${station.name}@${station.lat.toFixed(3)},${station.lng.toFixed(3)}`;
@@ -275,6 +280,8 @@ export function MonitorMapLibre({
   selectedVehicleId = null,
   onSelectVehicle,
   layers = DEFAULT_SOFT_LAYERS,
+  transitLines = [],
+  vehicles = [],
   selectedLine = null,
   tomtomActive = false,
   clockMs,
@@ -288,6 +295,8 @@ export function MonitorMapLibre({
   const onSelectVehicleRef = useRef(onSelectVehicle);
   const selectedIdRef = useRef(selectedId);
   const selectedVehicleIdRef = useRef(selectedVehicleId);
+  const vehicleSnapshotsRef = useRef<readonly SoftVehicleSnapshot[]>(vehicles);
+  const transitLinesRef = useRef<readonly SoftTransitLine[]>(transitLines);
   const layersRef = useRef(layers);
   const tomtomActiveRef = useRef(tomtomActive);
   const clockRef = useRef(clockMs ?? Date.now());
@@ -321,6 +330,14 @@ export function MonitorMapLibre({
   useEffect(() => {
     layersRef.current = layers;
   }, [layers]);
+
+  useEffect(() => {
+    vehicleSnapshotsRef.current = vehicles;
+  }, [vehicles]);
+
+  useEffect(() => {
+    transitLinesRef.current = transitLines;
+  }, [transitLines]);
 
   useEffect(() => {
     tomtomActiveRef.current = tomtomActive;
@@ -468,7 +485,13 @@ export function MonitorMapLibre({
           if (cancelled) return;
           styleLoaded = true;
           window.clearTimeout(timer);
-          installSoftLayers(created, layersRef.current, clockRef.current, tomtomActiveRef.current);
+          installSoftLayers(
+            created,
+            layersRef.current,
+            clockRef.current,
+            tomtomActiveRef.current,
+            transitLinesRef.current,
+          );
           trafficSigRef.current = trafficSignature(clockRef.current);
           setStatus("ready");
         });
@@ -528,6 +551,26 @@ export function MonitorMapLibre({
       // style not ready or map tearing down
     }
   }, [status, layers, nowForTraffic, tomtomActive]);
+
+  // Push transit lines into the map sources once /api/softmap/network answers.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      (map.getSource(SOURCE_BUS) as GeoJSONSource | undefined)?.setData(
+        transitCollection("bus", transitLines),
+      );
+      (map.getSource(SOURCE_RAIL) as GeoJSONSource | undefined)?.setData(
+        transitCollection("rail", transitLines),
+      );
+      (map.getSource(SOURCE_STATIONS) as GeoJSONSource | undefined)?.setData(
+        stationCollection(transitLines),
+      );
+    } catch {
+      // style not ready or map tearing down
+    }
+  }, [status, transitLines]);
 
   // Push the latest Waze jam lines into the geojson source whenever the feed answers.
   useEffect(() => {
@@ -648,12 +691,12 @@ export function MonitorMapLibre({
     };
   }, [selectedId, status]);
 
-  const syncVehicles = useCallback((now: number) => {
+  const syncVehicles = useCallback(() => {
     const map = mapRef.current;
     const maplibre = maplibreRef.current;
     if (!map || !maplibre) return;
 
-    const snapshots = getVehicleSnapshots(now).filter((snapshot) =>
+    const snapshots = vehicleSnapshotsRef.current.filter((snapshot) =>
       vehicleVisibleFor(snapshot, layersRef.current),
     );
     const wanted = new Set(snapshots.map((snapshot) => snapshot.id));
@@ -729,37 +772,11 @@ export function MonitorMapLibre({
     }
   }, []);
 
-  // Reconcile DOM markers with the vehicles active in the GTFS schedule right now.
+  // Reconcile DOM markers with the vehicles returned for the current minute.
   useEffect(() => {
     if (status !== "ready") return;
-    syncVehicles(Date.now());
-  }, [status, layers, syncVehicles]);
-
-  // Keep positions and progress moving. Reduced motion refreshes once a second instead.
-  useEffect(() => {
-    if (status !== "ready") return undefined;
-    let raf = 0;
-    let interval = 0;
-    let lastTick = 0;
-
-    if (prefersReducedMotion()) {
-      interval = window.setInterval(() => syncVehicles(Date.now()), 1000);
-    } else {
-      const tick = (timestamp: number) => {
-        if (timestamp - lastTick >= 90) {
-          lastTick = timestamp;
-          syncVehicles(Date.now());
-        }
-        raf = window.requestAnimationFrame(tick);
-      };
-      raf = window.requestAnimationFrame(tick);
-    }
-
-    return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      if (interval) window.clearInterval(interval);
-    };
-  }, [status, syncVehicles]);
+    syncVehicles();
+  }, [status, layers, vehicles, syncVehicles]);
 
   // Reflect vehicle selection on marker buttons with a distinct coral ring and size boost.
   useEffect(() => {
@@ -857,10 +874,11 @@ export function MonitorMapLibre({
       return undefined;
     }
     if (flownVehicleRef.current === selectedVehicleId) return undefined;
-    flownVehicleRef.current = selectedVehicleId;
-    const snapshot = getVehicleSnapshotById(selectedVehicleId, Date.now());
+    const snapshot =
+      vehicleSnapshotsRef.current.find((vehicle) => vehicle.id === selectedVehicleId) ?? null;
     const map = mapRef.current;
     if (!snapshot || !map) return undefined;
+    flownVehicleRef.current = selectedVehicleId;
     const desktop = typeof window !== "undefined" && window.innerWidth >= 1024;
     try {
       map.easeTo({
@@ -876,7 +894,7 @@ export function MonitorMapLibre({
       // map may still be settling after load
     }
     return undefined;
-  }, [selectedVehicleId, status]);
+  }, [selectedVehicleId, status, vehicles]);
 
   const toggle3d = () => {
     const next = !is3d;
@@ -904,6 +922,8 @@ export function MonitorMapLibre({
         selectedVehicleId={selectedVehicleId}
         onSelectVehicle={onSelectVehicle}
         selectedLine={selectedLine}
+        transitLines={transitLines}
+        vehicleSnapshots={vehicles}
       />
     );
   }
@@ -1027,6 +1047,7 @@ function installSoftLayers(
   layers: SoftLayerVisibility,
   nowMs: number,
   tomtomActive: boolean = false,
+  transitLines: readonly SoftTransitLine[] = [],
 ): void {
   const beforeId = firstSymbolLayerId(map);
   if (!map.getSource(SOURCE_TRAFFIC)) {
@@ -1042,13 +1063,13 @@ function installSoftLayers(
     });
   }
   if (!map.getSource(SOURCE_BUS)) {
-    map.addSource(SOURCE_BUS, { type: "geojson", data: transitCollection("bus") });
+    map.addSource(SOURCE_BUS, { type: "geojson", data: transitCollection("bus", transitLines) });
   }
   if (!map.getSource(SOURCE_RAIL)) {
-    map.addSource(SOURCE_RAIL, { type: "geojson", data: transitCollection("rail") });
+    map.addSource(SOURCE_RAIL, { type: "geojson", data: transitCollection("rail", transitLines) });
   }
   if (!map.getSource(SOURCE_STATIONS)) {
-    map.addSource(SOURCE_STATIONS, { type: "geojson", data: stationCollection() });
+    map.addSource(SOURCE_STATIONS, { type: "geojson", data: stationCollection(transitLines) });
   }
   if (!map.getSource(SOURCE_SELECTED_LINE)) {
     map.addSource(SOURCE_SELECTED_LINE, {

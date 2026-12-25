@@ -18,12 +18,11 @@ import {
   DEFAULT_SOFT_LAYERS,
   ESTIMATE_SOURCE_LABEL,
   TRAFFIC_COLORS,
-  TRANSIT_LINES,
   getTrafficStates,
-  getVehicleSnapshots,
   vehicleVisibleFor,
   type SoftLayerVisibility,
   type SoftTransitLine,
+  type SoftVehicleSnapshot,
 } from "@/lib/softmap/network";
 import {
   SoftIncidentIcon,
@@ -62,6 +61,8 @@ export interface MonitorSchematicMapProps {
   onSelectVehicle?: (id: string | null) => void;
   selectedLine?: SoftTransitLine | null;
   clockMs?: number;
+  transitLines?: readonly SoftTransitLine[];
+  vehicleSnapshots?: readonly SoftVehicleSnapshot[];
 }
 
 interface MarkerItem {
@@ -75,37 +76,12 @@ interface MarkerItem {
   sourceLabel: string;
 }
 
-const STATION_POINTS: Array<{ lat: number; lng: number; color: string; name: string }> = (() => {
-  const seen = new Set<string>();
-  const points: Array<{ lat: number; lng: number; color: string; name: string }> = [];
-  for (const line of TRANSIT_LINES) {
-    if (line.group !== "rail") continue;
-    for (const station of line.stations) {
-      const key = `${station.name}@${station.lat.toFixed(3)},${station.lng.toFixed(3)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      points.push({ lat: station.lat, lng: station.lng, color: line.color, name: station.name });
-    }
-  }
-  return points;
-})();
-
 const TRAFFIC_SMOOTH = new Map(
   getTrafficStates(0).map((state) => [
     state.id,
     buildSmoothPath(
       state.path.map((point) => projectToCore(point.lat, point.lng)),
       { tension: 0.45 },
-    ),
-  ]),
-);
-
-const LINE_SMOOTH = new Map(
-  TRANSIT_LINES.map((line) => [
-    line.id,
-    buildSmoothPath(
-      line.path.map((point) => projectToCore(point.lat, point.lng)),
-      { closed: false, tension: 0.45 },
     ),
   ]),
 );
@@ -122,6 +98,8 @@ export function MonitorSchematicMap({
   onSelectVehicle,
   selectedLine = null,
   clockMs,
+  transitLines = [],
+  vehicleSnapshots = [],
 }: MonitorSchematicMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<MapFit>(DEFAULT_FIT);
@@ -189,9 +167,38 @@ export function MonitorSchematicMap({
 
   const trafficStates = useMemo(() => getTrafficStates(now), [now]);
   const vehicles = useMemo(
-    () => getVehicleSnapshots(now).filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
-    [layers, now],
+    () => vehicleSnapshots.filter((vehicle) => vehicleVisibleFor(vehicle, layers)),
+    [vehicleSnapshots, layers],
   );
+
+  const lineSmooth = useMemo(
+    () =>
+      new Map(
+        transitLines.map((line) => [
+          line.id,
+          buildSmoothPath(
+            line.path.map((point) => projectToCore(point.lat, point.lng)),
+            { closed: false, tension: 0.45 },
+          ),
+        ]),
+      ),
+    [transitLines],
+  );
+
+  const stationPoints = useMemo(() => {
+    const seen = new Set<string>();
+    const points: Array<{ lat: number; lng: number; color: string; name: string }> = [];
+    for (const line of transitLines) {
+      if (line.group !== "rail") continue;
+      for (const station of line.stations) {
+        const key = `${station.name}@${station.lat.toFixed(3)},${station.lng.toFixed(3)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        points.push({ lat: station.lat, lng: station.lng, color: line.color, name: station.name });
+      }
+    }
+    return points;
+  }, [transitLines]);
 
   const selectedLineSmooth = useMemo(() => {
     if (!selectedLine || selectedLine.path.length < 2) return null;
@@ -277,8 +284,8 @@ export function MonitorSchematicMap({
             : null}
 
           {layers.rail
-            ? TRANSIT_LINES.filter((line) => line.group === "rail").map((line) => {
-                const d = LINE_SMOOTH.get(line.id);
+            ? transitLines.filter((line) => line.group === "rail").map((line) => {
+                const d = lineSmooth.get(line.id);
                 if (!d) return null;
                 const dim = Boolean(selectedLineSmooth);
                 return (
@@ -303,8 +310,8 @@ export function MonitorSchematicMap({
             : null}
 
           {layers.bus
-            ? TRANSIT_LINES.filter((line) => line.group === "bus").map((line) => {
-                const d = LINE_SMOOTH.get(line.id);
+            ? transitLines.filter((line) => line.group === "bus").map((line) => {
+                const d = lineSmooth.get(line.id);
                 if (!d) return null;
                 const dim = Boolean(selectedLineSmooth);
                 return (
@@ -364,7 +371,7 @@ export function MonitorSchematicMap({
           ) : null}
 
           {layers.rail
-            ? STATION_POINTS.map((station) => {
+            ? stationPoints.map((station) => {
                 const point = projectToCore(station.lat, station.lng);
                 return (
                   <circle

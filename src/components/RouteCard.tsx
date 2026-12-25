@@ -1,7 +1,9 @@
 import {
+  ArrowRight,
   Award,
   Check,
   ChevronRight,
+  Clock3,
   MapPin,
   MoveRight,
   Ruler,
@@ -9,10 +11,11 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { RouteHandoffPanel } from "@/components/RouteHandoff";
+import { ShareRouteButton } from "@/components/ShareRouteButton";
 import { ScheduleTripButton } from "@/components/scheduled/ScheduleTripButton";
 import { providerColor } from "@/components/commuteMeta";
 import { modeVisual } from "@/components/visuals";
-import { formatDistance, formatDuration, formatRupiah } from "@/lib/format";
+import { formatClockWib, formatDistance, formatDuration, formatRupiah } from "@/lib/format";
 import type { RouteOption } from "@/types/commute";
 
 export interface RouteCardProps {
@@ -22,6 +25,10 @@ export interface RouteCardProps {
   onSelect: (id: string) => void;
   /** Departure label from the results header, shown on the handoff panel when present. */
   departureLabel?: string;
+  /** Exact departure instant of the search, used to show departure and arrival clock times. */
+  departureIso?: string;
+  /** Shareable /routes URL for this option. */
+  sharePath?: string;
   /** Trip endpoints of the current search, used by the schedule dialog. */
   originName?: string;
   destinationName?: string;
@@ -35,6 +42,8 @@ export function RouteCard({
   index,
   onSelect,
   departureLabel,
+  departureIso,
+  sharePath,
   originName,
   destinationName,
   originId,
@@ -51,6 +60,13 @@ export function RouteCard({
     .filter((provider, position, list) => provider.length > 0 && list.indexOf(provider) === position);
   const displayProviders = providers.length > 0 ? providers : ["Rute"];
   const legs = option.legs;
+  const transitLegCount = legs.filter((leg) => leg.mode !== "walk").length;
+  const transferCount = Math.max(0, transitLegCount - 1);
+  const transferLabel = transferCount === 0 ? "Tanpa transit" : `${transferCount} kali transit`;
+  const departureClock = departureIso ? formatClockWib(departureIso) : null;
+  const arrivalClock = departureIso
+    ? formatClockWib(new Date(new Date(departureIso).getTime() + option.durationMin * 60_000).toISOString())
+    : null;
 
   const cardClassName = [
     "rk-rise relative rounded-[22px] border transition-[border-color,box-shadow,background-color] duration-200",
@@ -111,6 +127,40 @@ export function RouteCard({
             }`}
           >
             <Check className="size-4" strokeWidth={3} />
+          </span>
+        </span>
+
+        {/* Departure, estimated arrival, and transfer count at a glance */}
+        <span
+          data-testid="route-schedule-summary"
+          data-transfers={transferCount}
+          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[14px] border border-line/80 bg-card/80 px-3 py-2"
+        >
+          {departureClock && arrivalClock ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[12px] font-semibold tracking-[-0.01em] text-ink">
+                <Clock3 className="size-3.5 shrink-0 text-moss" strokeWidth={2.3} aria-hidden="true" />
+                <span>
+                  <span className="font-sans text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
+                    Berangkat{" "}
+                  </span>
+                  {departureClock}
+                </span>
+              </span>
+              <ArrowRight className="size-3.5 shrink-0 text-coral" strokeWidth={2.5} aria-hidden="true" />
+              <span className="font-mono text-[12px] font-semibold tracking-[-0.01em] text-ink">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
+                  Tiba ±
+                </span>
+                {arrivalClock}
+              </span>
+            </>
+          ) : null}
+          <span
+            data-testid="route-transfer-count"
+            className="ml-auto inline-flex h-6 shrink-0 items-center rounded-full border border-moss/25 bg-mint/60 px-2.5 text-[11px] font-bold text-forest"
+          >
+            {transferLabel}
           </span>
         </span>
 
@@ -234,6 +284,29 @@ export function RouteCard({
         ) : null}
       </button>
 
+      {/* Save and share stay outside the selection button so they never toggle the card */}
+      {originName && destinationName ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5">
+          <ScheduleTripButton
+            originName={originName}
+            destinationName={destinationName}
+            originId={originId}
+            destinationId={destinationId}
+            routeId={option.id}
+            routeTitle={option.title}
+            estimatedFareIdr={option.estimatedFareIdr}
+            durationMin={option.durationMin}
+          />
+          {sharePath ? (
+            <ShareRouteButton
+              path={sharePath}
+              title={`${option.title}: ${originName} ke ${destinationName}`}
+              testId={`share-route-${option.id}`}
+            />
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Handoff stays outside the selection button so its link and copy button never toggle the card */}
       {selected && option.handoff ? (
         <RouteHandoffPanel
@@ -256,24 +329,6 @@ export function RouteCard({
               Tampil di peta
             </p>
           </div>
-
-          {originName && destinationName ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <ScheduleTripButton
-                originName={originName}
-                destinationName={destinationName}
-                originId={originId}
-                destinationId={destinationId}
-                routeId={option.id}
-                routeTitle={option.title}
-                estimatedFareIdr={option.estimatedFareIdr}
-                durationMin={option.durationMin}
-              />
-              <span className="text-[11.5px] leading-relaxed text-muted">
-                Simpan jadwal dan pengingat berangkat untuk rute ini.
-              </span>
-            </div>
-          ) : null}
 
           {legs.length > 0 ? (
             <ol className="mt-3.5">
