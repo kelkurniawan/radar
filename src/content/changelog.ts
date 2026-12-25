@@ -9,6 +9,18 @@ export interface PatchNote {
 /** Release notes shown on /mulai so visitors can follow what was built and fixed. */
 export const PATCH_NOTES: readonly PatchNote[] = [
   {
+    id: "pass-19",
+    date: "26 Desember 2026",
+    version: "Pembaruan 19",
+    title: "Rute lebih jelas, peta lebih ringan",
+    items: [
+      "Kartu rute menampilkan jam berangkat, perkiraan tiba, jumlah transit, tombol jadwalkan, dan bagikan tautan rute.",
+      "Tautan rute yang dibagikan membuka kembali pencarian, tempat, waktu berangkat, dan pilihan rute yang sama.",
+      "Jalur dan posisi armada dimuat lewat API ringan; pembaruan tiap menit hanya mengambil posisi kendaraan.",
+      "Laporan dan peringatan di sekitar bisa diurutkan dari yang terdekat dengan lokasimu.",
+    ],
+  },
+  {
     id: "pass-18",
     date: "24 Desember 2026",
     version: "Pembaruan 18",
